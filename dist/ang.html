@@ -82,6 +82,71 @@ body { background:#0a0e1a; color:#e8edf5; font-family: -apple-system, BlinkMacSy
 .cashflow-out { color:#f97316; }
 .cashflow-net { color:#3b82f6; }
 .cashflow-reinvest { color:#8b5cf6; }
+/* 日历墙 */
+.calendar-wall-card { background:linear-gradient(145deg,#111827,#0a0e1a); border-color:#2a3a5a; padding:16px; }
+.calendar-wall-card .card-body-wrapper { max-height:6000px; }
+.calendar-wall-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:14px; }
+.calendar-wall-title { color:#e8edf5; font-size:1rem; font-weight:700; }
+.calendar-wall-subtitle { color:#8899bb; font-size:0.7rem; margin-top:5px; }
+.calendar-month-switcher { display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-shrink:0; }
+.calendar-month-label { min-width:126px; color:#e8edf5; font-size:0.85rem; font-weight:600; text-align:center; }
+.calendar-month-btn { width:30px; height:30px; border:0; background:transparent; color:#8899bb; border-radius:8px; cursor:pointer; font-size:1.25rem; line-height:1; }
+.calendar-month-btn:hover:not(:disabled) { background:#1a2332; color:#fff; }
+.calendar-month-btn:disabled { opacity:0.25; cursor:not-allowed; }
+.calendar-wall-layout { display:grid; grid-template-columns:minmax(0,2.05fr) minmax(270px,0.95fr); gap:14px; align-items:start; }
+.calendar-weekdays, .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; }
+.calendar-weekdays { margin-bottom:6px; }
+.calendar-weekday { color:#8899bb; font-size:0.68rem; text-align:center; padding:3px 0; }
+.calendar-day { position:relative; min-width:0; min-height:92px; padding:9px 6px 6px; border:1px solid #2a3a5a; border-radius:9px; background:#111827; color:#e8edf5; font:inherit; text-align:center; cursor:pointer; transition:border-color 0.18s,background 0.18s,transform 0.18s; }
+.calendar-day:not(.is-empty):not(:disabled):hover { background:#1a2332; border-color:#60a5fa; transform:translateY(-1px); }
+.calendar-day.is-expected { border-style:dashed; background:rgba(17,24,39,0.55); }
+.calendar-day.is-today { border-color:#3b82f6; box-shadow:0 0 10px rgba(59,130,246,0.55),inset 0 0 10px rgba(59,130,246,0.12); }
+.calendar-day.is-selected { border-color:#60a5fa; box-shadow:0 0 0 1px rgba(96,165,250,0.25); }
+.calendar-day.is-today.is-selected { border-color:#60a5fa; box-shadow:0 0 11px rgba(59,130,246,0.7),inset 0 0 10px rgba(59,130,246,0.14); }
+.calendar-day.is-outside-range { opacity:0.3; cursor:not-allowed; }
+.calendar-day.is-empty { visibility:hidden; pointer-events:none; }
+.calendar-day-number { display:block; color:#e8edf5; font-size:0.72rem; font-weight:600; line-height:1.2; margin-bottom:8px; }
+.calendar-day-amount { display:block; overflow:hidden; font-size:0.64rem; font-weight:600; line-height:1.45; white-space:nowrap; text-overflow:clip; }
+.calendar-stake-text { color:#10b981 !important; }
+.calendar-redeem-text { color:#f87171 !important; }
+.calendar-expected-text { color:#60a5fa !important; }
+.calendar-wall-legend { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-top:12px; color:#8899bb; font-size:0.66rem; }
+.calendar-legend-item { display:inline-flex; align-items:center; gap:5px; }
+.calendar-legend-dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+.calendar-legend-box { width:12px; height:12px; border:1px solid #4a5a7a; border-radius:3px; }
+.calendar-legend-box.expected { border-style:dashed; }
+.calendar-legend-box.today { border-color:#3b82f6; }
+.calendar-detail { min-width:0; padding:14px; border:1px solid #2a3a5a; border-radius:10px; background:rgba(17,24,39,0.72); }
+.calendar-detail-label { color:#8899bb; font-size:0.7rem; }
+.calendar-detail-date { color:#e8edf5; font-size:1rem; font-weight:700; margin:7px 0 12px; }
+.calendar-detail-content { display:grid; gap:10px; max-height:530px; overflow-y:auto; padding-right:3px; }
+.calendar-detail-empty { color:#4a5a7a; font-size:0.72rem; padding:24px 4px; text-align:center; }
+.calendar-detail-section { border:1px solid #2a3a5a; border-radius:8px; background:#111827; padding:10px; }
+.calendar-detail-heading { display:flex; align-items:baseline; flex-wrap:wrap; gap:5px; margin-bottom:8px; font-size:0.72rem; }
+.calendar-detail-heading strong { margin-left:auto; font-size:0.75rem; }
+.calendar-detail-heading small { color:#8899bb; }
+.calendar-product-block { padding:8px 0; border-top:1px solid #2a3a5a; }
+.calendar-product-title { display:flex; justify-content:space-between; color:#e8edf5; font-size:0.7rem; font-weight:600; margin-bottom:4px; }
+.calendar-product-title span:last-child { color:#8899bb; font-weight:400; }
+.calendar-detail-row { display:flex; justify-content:space-between; gap:8px; padding:3px 0; color:#8899bb; font-size:0.68rem; }
+.calendar-detail-row strong { color:#e8edf5; font-weight:600; text-align:right; white-space:nowrap; }
+.calendar-detail-row.total { margin-top:3px; padding-top:6px; border-top:1px dashed #2a3a5a; color:#a0aabb; }
+.calendar-detail-row.total strong { color:#fbbf24; }
+@media (max-width:900px) {
+    .calendar-wall-layout { grid-template-columns:1fr; }
+    .calendar-detail-content { max-height:320px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding-right:6px; }
+    .calendar-day { min-height:80px; }
+}
+@media (max-width:520px) {
+    .calendar-wall-card { padding:10px; }
+    .calendar-wall-header { align-items:center; gap:8px; flex-wrap:wrap; }
+    .calendar-month-switcher { width:100%; justify-content:space-between; }
+    .calendar-weekdays, .calendar-grid { gap:3px; }
+    .calendar-day { min-height:62px; padding:6px 2px 4px; border-radius:6px; }
+    .calendar-day-number { font-size:0.62rem; margin-bottom:5px; }
+    .calendar-day-amount { font-size:0.5rem; }
+    .calendar-wall-legend { gap:10px; }
+}
 
 /* ===== 熔断诊断面板 ===== */
 .diagnostic-box { background:#111827; border:1px solid #2a3a5a; border-radius:12px; padding:12px; margin-bottom:16px; font-size:0.75rem; }
@@ -400,18 +465,72 @@ body { background:#0a0e1a; color:#e8edf5; font-family: -apple-system, BlinkMacSy
             </div>
         </div>
 
+        <!-- 日历墙：全部历史数据 + 未来30天预计赎回 -->
+        <div class="chart-card calendar-wall-card collapsible-card">
+            <div class="calendar-wall-header" onclick="toggleCard(this)">
+                <div>
+                    <div class="calendar-wall-title">📅 ANG 日历墙</div>
+                    <div class="calendar-wall-subtitle">全部历史质押/赎回 · 未来 30 天预计赎回（虚线格）</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <div class="calendar-month-switcher" onclick="event.stopPropagation()">
+                        <button type="button" class="calendar-month-btn" id="calendarPrevMonth" onclick="changeCalendarMonth(-1)" aria-label="上个月">‹</button>
+                        <div class="calendar-month-label" id="calendarMonthLabel">---- 年 -- 月</div>
+                        <button type="button" class="calendar-month-btn" id="calendarNextMonth" onclick="changeCalendarMonth(1)" aria-label="下个月">›</button>
+                    </div>
+                    <span class="collapse-icon">▼</span>
+                </div>
+            </div>
+            <div class="card-body-wrapper">
+                <div class="calendar-wall-layout">
+                    <div>
+                        <div class="calendar-weekdays">
+                            <span class="calendar-weekday">日</span><span class="calendar-weekday">一</span><span class="calendar-weekday">二</span><span class="calendar-weekday">三</span><span class="calendar-weekday">四</span><span class="calendar-weekday">五</span><span class="calendar-weekday">六</span>
+                        </div>
+                        <div class="calendar-grid" id="calendarGrid"></div>
+                    </div>
+                    <aside class="calendar-detail">
+                        <div class="calendar-detail-label">日格明细</div>
+                        <div class="calendar-detail-date" id="calendarDetailDate">--</div>
+                        <div class="calendar-detail-content" id="calendarDetailContent">
+                            <div class="calendar-detail-empty">点击日期查看质押、赎回及预计赎回明细</div>
+                        </div>
+                    </aside>
+                </div>
+                <div class="calendar-wall-legend">
+                    <span class="calendar-legend-item calendar-stake-text"><i class="calendar-legend-dot"></i>质押</span>
+                    <span class="calendar-legend-item calendar-redeem-text"><i class="calendar-legend-dot"></i>赎回</span>
+                    <span class="calendar-legend-item"><i class="calendar-legend-box expected"></i>预计赎回</span>
+                    <span class="calendar-legend-item"><i class="calendar-legend-box today"></i>今天</span>
+                    <span class="calendar-legend-item"><i class="calendar-legend-box"></i>选中日</span>
+                </div>
+            </div>
+        </div>
+
         <div class="chart-card collapsible-card">
             <div class="card-header" onclick="toggleCard(this)">
                 <div style="display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;flex:1;gap:8px;">
-                    <span style="color:#8899bb;">🏆 前500质押金额排行榜（本金）</span>
+                    <span style="color:#8899bb;">🏆 前500地址质押排行榜（本金）</span>
                 </div>
                 <span class="collapse-icon">▼</span>
             </div>
             <div class="card-body-wrapper">
                 <div class="table-responsive" style="max-height:600px;">
                     <table class="table leaderboard-table" id="leaderboardTable">
-                        <thead><tr><th>#</th><th>地址</th><th>质押金额 (USDT)</th><th>订单数</th></tr></thead>
-                        <tbody id="leaderboardBody"><tr><td colspan="4" class="empty-state">暂无数据</td></tr></tbody>
+                        <thead><tr>
+                            <th>#</th>
+                            <th>地址</th>
+                            <th title="当前锁仓中的质押本金">质押金额</th>
+                            <th title="该地址历史全部订单本金（含复投新单、已赎回）">累计质押</th>
+                            <th title="该地址历史全部订单笔数（含已赎回/已复投）">订单数</th>
+                            <th title="活跃质押中15天产品本金">15天周期</th>
+                            <th title="活跃质押中30天产品本金">30天周期</th>
+                            <th title="历史全部复投新单本金">复投金额</th>
+                            <th title="该地址活跃质押 / 全站活跃质押">活跃占比</th>
+                            <th title="该地址累计质押 / 全站累计质押">累计占比</th>
+                            <th title="活跃订单中最早的解锁时间">最近到期</th>
+                        </tr></thead>
+                        <tbody id="leaderboardBody"><tr><td colspan="11" class="empty-state">暂无数据</td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -669,6 +788,9 @@ let trendRange = 15;           // 每日趋势默认 15 天
 let expiryRange = 31;          // 未来每日到期默认 31 天
 let addressTrendRange = 15;    // 每日地址趋势默认 15 天
 let dailyStatsRange = 30;      // 每日统计显示范围：30/90/0=全部
+let calendarWallData = new Map();
+let calendarCursor = '', calendarSelectedDate = '', calendarToday = '';
+let calendarRangeStart = '', calendarRangeEnd = '';
 let dailyStartHour = 8;   // 结算口径：8=北京8点(UTC0)，0=北京0点(UTC16)
 
 let stats = {
@@ -1815,35 +1937,357 @@ function updateExpiryChart() {
     });
 }
 
-function updateLeaderboard() {
-    const tbody = $('leaderboardBody');
-    if (!activeRecords.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">暂无数据</td></tr>';
+// ================================================================
+// 日历墙
+// ================================================================
+const CALENDAR_REDEEM_STATUS = ['redeemed', 'restaked', 'expired', 'settled'];
+
+function calendarDateOffset(ds, days) {
+    const parts = ds.split('-').map(Number);
+    const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+    return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
+}
+
+function calendarMonthFirst(ds) { return `${ds.slice(0, 7)}-01`; }
+
+function calendarMonthEnd(monthFirst) {
+    const parts = monthFirst.split('-').map(Number);
+    const date = new Date(Date.UTC(parts[0], parts[1], 0));
+    return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
+}
+
+function calendarShiftMonth(monthFirst, offset) {
+    const parts = monthFirst.split('-').map(Number);
+    const date = new Date(Date.UTC(parts[0], parts[1] - 1 + offset, 1));
+    return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-01`;
+}
+
+function calendarEmptyMetric() { return { principal: 0, profit: 0, count: 0 }; }
+
+function calendarEmptyDay() {
+    return {
+        stake: [calendarEmptyMetric(), calendarEmptyMetric()],
+        redeem: [calendarEmptyMetric(), calendarEmptyMetric()],
+        expected: [calendarEmptyMetric(), calendarEmptyMetric()]
+    };
+}
+
+function calendarAddMetric(metric, record, includeProfit) {
+    metric.principal += Number(principalOf(record)) || 0;
+    if (includeProfit) metric.profit += Number(profitOf(record)) || 0;
+    metric.count += 1;
+}
+
+function calendarSummarize(buckets) {
+    return buckets.reduce((sum, metric) => {
+        sum.principal += metric.principal;
+        sum.profit += metric.profit;
+        sum.count += metric.count;
+        return sum;
+    }, { principal: 0, profit: 0, total: 0, count: 0 });
+}
+
+function calendarWithTotal(summary) {
+    summary.total = summary.principal + summary.profit;
+    return summary;
+}
+
+function calendarFormatAmount(value) {
+    return (Number(value) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function calendarCompactAmount(value) {
+    const abs = Math.abs(value);
+    if (abs < 0.005) return '';
+    const sign = value > 0 ? '+' : '-';
+    let text;
+    if (abs >= 100000000) text = (abs / 100000000).toFixed(2).replace(/\.?0+$/, '') + '亿';
+    else if (abs >= 10000) text = (abs / 10000).toFixed(abs >= 100000 ? 1 : 2).replace(/\.?0+$/, '') + '万';
+    else if (abs >= 1000) text = (abs / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+    else text = abs >= 100 ? abs.toFixed(0) : abs.toFixed(2).replace(/\.?0+$/, '');
+    return sign + text;
+}
+
+function calendarRedeemTs(record) {
+    return Number(record.unstakeTime || record.redeemedAt || record.unlockTime || 0);
+}
+
+function refreshCalendarWall() {
+    calendarToday = getDateStr(Math.floor(Date.now() / 1000));
+    calendarRangeEnd = calendarDateOffset(calendarToday, 30);
+    if (!calendarSelectedDate) calendarSelectedDate = calendarToday;
+    if (!calendarCursor) calendarCursor = calendarMonthFirst(calendarToday);
+
+    calendarWallData = new Map();
+    const records = allStakeRecords;
+    let earliestDs = calendarToday;
+    records.forEach(record => {
+        if (record.stakeTime > 0) {
+            const ds = getDateStr(record.stakeTime);
+            if (ds <= calendarToday && ds < earliestDs) earliestDs = ds;
+        }
+        if (CALENDAR_REDEEM_STATUS.includes(record.status)) {
+            const ts = calendarRedeemTs(record);
+            if (ts > 0) {
+                const ds = getDateStr(ts);
+                if (ds <= calendarToday && ds < earliestDs) earliestDs = ds;
+            }
+        }
+    });
+    calendarRangeStart = earliestDs;
+
+    const getDay = ds => {
+        if (!calendarWallData.has(ds)) calendarWallData.set(ds, calendarEmptyDay());
+        return calendarWallData.get(ds);
+    };
+
+    records.forEach(record => {
+        const product = record.product === 0 ? 0 : 1;
+        if (record.stakeTime > 0) {
+            const ds = getDateStr(record.stakeTime);
+            if (ds >= calendarRangeStart && ds <= calendarToday) {
+                calendarAddMetric(getDay(ds).stake[product], record, false);
+            }
+        }
+        if (CALENDAR_REDEEM_STATUS.includes(record.status)) {
+            const ts = calendarRedeemTs(record);
+            if (ts > 0) {
+                const ds = getDateStr(ts);
+                if (ds >= calendarRangeStart && ds <= calendarToday) {
+                    calendarAddMetric(getDay(ds).redeem[product], record, true);
+                }
+            }
+        }
+        if (record.isActive && record.unlockTime > 0) {
+            const ds = getDateStr(record.unlockTime);
+            if (ds >= calendarToday && ds <= calendarRangeEnd) {
+                calendarAddMetric(getDay(ds).expected[product], record, true);
+            }
+        }
+    });
+    renderCalendarWall();
+}
+
+function renderCalendarWall() {
+    const grid = document.getElementById('calendarGrid');
+    if (!grid) return;
+    if (!calendarToday) calendarToday = getDateStr(Math.floor(Date.now() / 1000));
+    if (!calendarCursor) calendarCursor = calendarMonthFirst(calendarToday);
+    if (!calendarSelectedDate) calendarSelectedDate = calendarToday;
+
+    const parts = calendarCursor.split('-').map(Number);
+    const year = parts[0], month = parts[1];
+    document.getElementById('calendarMonthLabel').textContent = `${year} 年 ${pad2(month)} 月`;
+    const firstDate = new Date(Date.UTC(year, month - 1, 1));
+    const leadingDays = firstDate.getUTCDay();
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const emptyDay = calendarEmptyDay();
+    let html = '';
+
+    for (let i = 0; i < leadingDays; i++) html += '<div class="calendar-day is-empty"></div>';
+    for (let dayNumber = 1; dayNumber <= daysInMonth; dayNumber++) {
+        const ds = `${year}-${pad2(month)}-${pad2(dayNumber)}`;
+        const day = calendarWallData.get(ds) || emptyDay;
+        const stake = calendarWithTotal(calendarSummarize(day.stake));
+        const redeem = calendarWithTotal(calendarSummarize(day.redeem));
+        const expected = calendarWithTotal(calendarSummarize(day.expected));
+        const outTotal = redeem.total + expected.total;
+        const inRange = ds >= calendarRangeStart && ds <= calendarRangeEnd;
+        const classes = ['calendar-day'];
+        if (ds > calendarToday) classes.push('is-expected');
+        if (ds === calendarToday) classes.push('is-today');
+        if (ds === calendarSelectedDate) classes.push('is-selected');
+        if (!inRange) classes.push('is-outside-range');
+        const title = `质押 ${calendarFormatAmount(stake.total)} USDT\n赎回 ${calendarFormatAmount(redeem.total)} USDT\n预计赎回 ${calendarFormatAmount(expected.total)} USDT`;
+        html += `<button type="button" class="${classes.join(' ')}" title="${title}" onclick="selectCalendarDate('${ds}')" ${inRange ? '' : 'disabled'}>
+            <span class="calendar-day-number">${dayNumber}</span>
+            <span class="calendar-day-amount calendar-stake-text">${calendarCompactAmount(stake.total)}</span>
+            <span class="calendar-day-amount calendar-redeem-text">${calendarCompactAmount(-outTotal)}</span>
+        </button>`;
+    }
+    const trailingDays = (7 - (leadingDays + daysInMonth) % 7) % 7;
+    for (let i = 0; i < trailingDays; i++) html += '<div class="calendar-day is-empty"></div>';
+    grid.innerHTML = html;
+
+    const previousMonth = calendarShiftMonth(calendarCursor, -1);
+    const nextMonth = calendarShiftMonth(calendarCursor, 1);
+    document.getElementById('calendarPrevMonth').disabled = calendarMonthEnd(previousMonth) < calendarRangeStart;
+    document.getElementById('calendarNextMonth').disabled = nextMonth > calendarRangeEnd;
+    renderCalendarDetail();
+}
+
+function calendarProductDetail(label, metric, includeProfit) {
+    const total = metric.principal + metric.profit;
+    return `<div class="calendar-product-block">
+        <div class="calendar-product-title"><span>${label}</span><span>${metric.count} 笔</span></div>
+        <div class="calendar-detail-row"><span>本金</span><strong>${calendarFormatAmount(metric.principal)} USDT</strong></div>
+        ${includeProfit ? `<div class="calendar-detail-row"><span>收益</span><strong>${calendarFormatAmount(metric.profit)} USDT</strong></div>
+        <div class="calendar-detail-row total"><span>合计</span><strong>${calendarFormatAmount(total)} USDT</strong></div>` : ''}
+    </div>`;
+}
+
+function calendarStakeDetail(buckets) {
+    const summary = calendarWithTotal(calendarSummarize(buckets));
+    return `<section class="calendar-detail-section">
+        <div class="calendar-detail-heading calendar-stake-text"><span>质押</span><strong>+${calendarFormatAmount(summary.total)} USDT</strong><small>${summary.count} 笔</small></div>
+        ${calendarProductDetail('15天产品', buckets[0], false)}
+        ${calendarProductDetail('30天产品', buckets[1], false)}
+        <div class="calendar-detail-row total"><span>质押本金合计</span><strong>${calendarFormatAmount(summary.principal)} USDT</strong></div>
+    </section>`;
+}
+
+function calendarRedeemDetail(title, buckets, expected = false) {
+    const summary = calendarWithTotal(calendarSummarize(buckets));
+    return `<section class="calendar-detail-section">
+        <div class="calendar-detail-heading ${expected ? 'calendar-expected-text' : 'calendar-redeem-text'}"><span>${title}</span><strong>-${calendarFormatAmount(summary.total)} USDT</strong><small>${summary.count} 笔</small></div>
+        ${calendarProductDetail('15天产品', buckets[0], true)}
+        ${calendarProductDetail('30天产品', buckets[1], true)}
+        <div class="calendar-detail-row"><span>全部本金</span><strong>${calendarFormatAmount(summary.principal)} USDT</strong></div>
+        <div class="calendar-detail-row"><span>全部收益</span><strong>${calendarFormatAmount(summary.profit)} USDT</strong></div>
+        <div class="calendar-detail-row total"><span>赎回本息合计</span><strong>${calendarFormatAmount(summary.total)} USDT</strong></div>
+    </section>`;
+}
+
+function renderCalendarDetail() {
+    const dateEl = document.getElementById('calendarDetailDate');
+    const contentEl = document.getElementById('calendarDetailContent');
+    if (!dateEl || !contentEl) return;
+    dateEl.textContent = calendarSelectedDate || calendarToday;
+    const day = calendarWallData.get(calendarSelectedDate);
+    if (!day) {
+        contentEl.innerHTML = '<div class="calendar-detail-empty">当天暂无质押、赎回或预计赎回记录</div>';
         return;
     }
-    const map = new Map();
-    activeRecords.forEach(r => {
-        const k = r.address;
-        const e = map.get(k) || { total: 0, count: 0 };
-        e.total += principalOf(r); e.count++;
-        map.set(k, e);
-    });
-    const sorted = Array.from(map.entries())
-        .map(([address, d]) => ({ address, total: d.total, count: d.count }))
-        .sort((a, b) => b.total - a.total).slice(0, 500);
-
+    const stake = calendarSummarize(day.stake);
+    const redeem = calendarSummarize(day.redeem);
+    const expected = calendarSummarize(day.expected);
     let html = '';
-    sorted.forEach((it, i) => {
-        const rank = i + 1;
+    if (stake.count) html += calendarStakeDetail(day.stake);
+    if (redeem.count) html += calendarRedeemDetail('赎回', day.redeem);
+    if (expected.count) html += calendarRedeemDetail('预计赎回', day.expected, true);
+    contentEl.innerHTML = html || '<div class="calendar-detail-empty">当天暂无质押、赎回或预计赎回记录</div>';
+}
+
+function selectCalendarDate(ds) {
+    if (ds < calendarRangeStart || ds > calendarRangeEnd) return;
+    calendarSelectedDate = ds;
+    calendarCursor = calendarMonthFirst(ds);
+    renderCalendarWall();
+}
+
+function changeCalendarMonth(offset) {
+    const target = calendarShiftMonth(calendarCursor, offset);
+    if (target > calendarRangeEnd || calendarMonthEnd(target) < calendarRangeStart) return;
+    calendarCursor = target;
+    const selectedDay = calendarSelectedDate ? Number(calendarSelectedDate.slice(8, 10)) : 1;
+    const daysInTarget = Number(calendarMonthEnd(target).slice(8, 10));
+    let nextSelected = `${target.slice(0, 7)}-${pad2(Math.min(selectedDay, daysInTarget))}`;
+    if (nextSelected < calendarRangeStart) nextSelected = calendarRangeStart;
+    if (nextSelected > calendarRangeEnd) nextSelected = calendarRangeEnd;
+    calendarSelectedDate = nextSelected;
+    renderCalendarWall();
+}
+
+// ================================================================
+// 排行榜
+// ================================================================
+function buildReinvestAddressOrderSet(records) {
+    const byAddr = new Map();
+    (records || []).forEach(r => {
+        const k = (r.address || '').toLowerCase();
+        if (!k) return;
+        if (!byAddr.has(k)) byAddr.set(k, []);
+        byAddr.get(k).push(r);
+    });
+    const keys = new Set();
+    byAddr.forEach((list, addr) => {
+        buildReinvestNewOrderSet(list).reinvestSet.forEach(id => keys.add(addr + '|' + id));
+    });
+    return keys;
+}
+
+function buildLeaderboardData() {
+    const addrMap = new Map();
+    const getOrCreate = (address) => {
+        const key = address.toLowerCase();
+        let v = addrMap.get(key);
+        if (!v) {
+            v = { address, active: 0, cumulative: 0, count: 0, p15: 0, p30: 0, reinvest: 0, nextExpiry: 0 };
+            addrMap.set(key, v);
+        }
+        return v;
+    };
+
+    // 活跃口径：当前锁仓中 / 可赎回
+    const actives = activeRecords.length ? activeRecords : allStakeRecords.filter(isActiveOf);
+    actives.forEach(r => {
+        if (!r.address) return;
+        const v = getOrCreate(r.address);
+        const p = principalOf(r);
+        v.active += p;
+        if (r.product === 0) v.p15 += p;
+        else v.p30 += p;
+        if (r.unlockTime > 0 && (v.nextExpiry === 0 || r.unlockTime < v.nextExpiry)) v.nextExpiry = r.unlockTime;
+    });
+
+    // 累计口径：历史全部订单（含已赎回/已复投及复投新单）
+    const reinvestKeys = buildReinvestAddressOrderSet(allStakeRecords);
+    allStakeRecords.forEach(r => {
+        if (!r.address) return;
+        const v = getOrCreate(r.address);
+        const p = principalOf(r);
+        v.cumulative += p;
+        v.count += 1;
+        if (reinvestKeys.has(r.address.toLowerCase() + '|' + r.orderId)) v.reinvest += p;
+    });
+
+    const list = Array.from(addrMap.values());
+    return {
+        list,
+        totalActive: list.reduce((s, v) => s + v.active, 0),
+        totalCumulative: list.reduce((s, v) => s + v.cumulative, 0)
+    };
+}
+
+function sortLeaderboard(list) {
+    return list
+        .sort((a, b) => (b.active - a.active) || (b.cumulative - a.cumulative))
+        .slice(0, 500);
+}
+
+function updateLeaderboard() {
+    const tbody = $('leaderboardBody');
+    if (!allStakeRecords.length) {
+        tbody.innerHTML = '<tr><td colspan="11" class="empty-state">暂无数据</td></tr>';
+        return;
+    }
+    const { list, totalActive, totalCumulative } = buildLeaderboardData();
+    const sorted = sortLeaderboard(list);
+    if (sorted.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="11" class="empty-state">暂无数据</td></tr>';
+        return;
+    }
+    let html = '';
+    sorted.forEach((item, index) => {
+        const rank = index + 1;
         let rankClass = 'rank-badge';
         if (rank === 1) rankClass += ' rank-1';
         else if (rank === 2) rankClass += ' rank-2';
         else if (rank === 3) rankClass += ' rank-3';
+        const activePct = totalActive > 0 ? (item.active / totalActive * 100) : 0;
+        const cumPct = totalCumulative > 0 ? (item.cumulative / totalCumulative * 100) : 0;
         html += `<tr>
             <td><span class="${rankClass}">${rank}</span></td>
-            <td class="address-cell" onclick="copyAddress('${it.address}')" title="${it.address}">${shorten(it.address)}</td>
-            <td class="amount-cell">${it.total.toFixed(2)}</td>
-            <td>${it.count}</td>
+            <td class="address-cell" onclick="copyAddress('${item.address}')" title="${item.address}">${shorten(item.address)}</td>
+            <td class="amount-cell">${item.active.toFixed(2)}</td>
+            <td class="amount-cell" style="color:#94a3b8;">${item.cumulative.toFixed(2)}</td>
+            <td class="amount-cell" style="color:#e8edf5;">${item.count}</td>
+            <td class="amount-cell" style="color:#60a5fa;">${item.p15.toFixed(2)}</td>
+            <td class="amount-cell" style="color:#a78bfa;">${item.p30.toFixed(2)}</td>
+            <td class="amount-cell" style="color:#8b5cf6;">${item.reinvest.toFixed(2)}</td>
+            <td class="amount-cell" style="color:#22c55e;">${activePct.toFixed(2)}%</td>
+            <td class="amount-cell" style="color:#f59e0b;">${cumPct.toFixed(2)}%</td>
+            <td style="font-size:0.7rem;">${item.nextExpiry ? formatTime(item.nextExpiry) : '--'}</td>
         </tr>`;
     });
     tbody.innerHTML = html;
@@ -1883,6 +2327,7 @@ function updateAllCharts() {
     updateUnlockChart();
     updateExpiryChart();
     updateAddressTrendChart();
+    refreshCalendarWall();
 }
 
 // ================================================================
