@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>链上资金追踪 · 地址关联分析</title>
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ 侧边栏 ============ -->
+  <aside class="sidebar">
+    <header class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 3 L27 9.5 V22.5 L16 29 L5 22.5 V9.5 Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <circle cx="16" cy="11" r="2.4" fill="currentColor"/>
+          <circle cx="10" cy="21" r="2" fill="currentColor" opacity=".75"/>
+          <circle cx="22" cy="21" r="2" fill="currentColor" opacity=".75"/>
+          <path d="M16 13.4 L10.8 19.4 M16 13.4 L21.2 19.4 M11.9 21 L20.1 21" stroke="currentColor" stroke-width="1.2" opacity=".7"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>链上资金追踪</h1>
+        <p>归集 / 分发 / 多层地址关联</p>
+      </div>
+    </header>
+
+    <form id="queryForm" class="query-form" autocomplete="off">
+      <div class="field">
+        <label for="chain">网络</label>
+        <select id="chain">
+          <option value="eth">Ethereum 主网</option>
+          <option value="bsc">BNB Smart Chain（USDT/USDC/UUSD 等）</option>
+          <option value="base">Base</option>
+          <option value="arbitrum">Arbitrum One</option>
+          <option value="optimism">OP Mainnet</option>
+          <option value="polygon">Polygon PoS</option>
+          <option value="gnosis">Gnosis Chain</option>
+          <option value="zksync">zkSync Era</option>
+        </select>
+        <div class="chain-hint" id="chainHint" hidden>BSC 通过索引接口抓取稳定币 Transfer，免 API Key，支持完整历史（公共额度有限，数据多时会稍慢）。支持：USDT / USDC / BUSD / UUSD / USD1 / TUSD / USDD / FDUSD / DAI / FRAX</div>
+      </div>
+
+      <div class="field">
+        <label for="address">起始地址 <span class="hint">支持 0x 地址 / ENS</span></label>
+        <div class="input-wrap">
+          <input id="address" type="text" spellcheck="false" placeholder="0x… 或 vitalik.eth" />
+          <button type="button" id="pasteBtn" class="icon-btn" title="粘贴">粘贴</button>
+        </div>
+        <div class="quick-chips">
+          <button type="button" class="chip" data-addr="0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045">vitalik.eth</button>
+          <button type="button" class="chip" data-addr="0x28C6c06298d514Db089934071355E5743bf21d60">Binance 14</button>
+          <button type="button" class="chip" data-addr="0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe">EthFdn</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>追踪方向</label>
+        <div class="seg" id="direction" role="group">
+          <button type="button" class="seg-btn" data-val="out">资金流向 <span>分发</span></button>
+          <button type="button" class="seg-btn active" data-val="both">双向 <span>关联</span></button>
+          <button type="button" class="seg-btn" data-val="in">资金来源 <span>归集</span></button>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="depth">追踪层数</label>
+          <select id="depth">
+            <option value="1">1 层</option>
+            <option value="2" selected>2 层</option>
+            <option value="3">3 层</option>
+            <option value="4">4 层</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pages">每家扫描页</label>
+          <select id="pages">
+            <option value="1">1 页（50 笔）</option>
+            <option value="2" selected>2 页（100 笔）</option>
+            <option value="3">3 页（150 笔）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="minValue">最小金额</label>
+          <div class="input-wrap">
+            <input id="minValue" type="number" min="0" step="0.001" value="0.01" />
+            <span class="unit" id="valueUnit">ETH</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="days">时间范围</label>
+          <select id="days">
+            <option value="0">不限</option>
+            <option value="1">最近 1 天</option>
+            <option value="7" selected>最近 7 天</option>
+            <option value="30">最近 30 天</option>
+            <option value="90">最近 90 天</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="limit">每币种最多笔数</label>
+          <select id="limit">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="40">40</option>
+            <option value="80">80</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="maxNodes">最大地址数</label>
+          <select id="maxNodes">
+            <option value="60">60</option>
+            <option value="120" selected>120</option>
+            <option value="200">200</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="switch">
+        <input type="checkbox" id="includeTokens" checked />
+        <span class="track"><span class="knob"></span></span>
+        <span class="switch-text">包含 ERC-20 代币转账</span>
+      </label>
+
+      <div class="field" id="tokenField" hidden>
+        <label>追踪币种 <span class="hint" id="tokenCount">全部</span></label>
+        <div class="token-chips" id="tokenChips"></div>
+        <div class="quick-chips">
+          <button type="button" class="chip" id="tokenAll">全选</button>
+          <button type="button" class="chip" id="tokenNone">清空</button>
+        </div>
+      </div>
+
+      <button type="submit" id="runBtn" class="primary-btn">
+        <span class="btn-label">开始追踪</span>
+        <span class="spin"></span>
+      </button>
+      <div class="form-foot">
+        <button type="button" id="cancelBtn" class="link-btn" hidden>停止</button>
+        <button type="button" id="demoBtn" class="link-btn">加载示例数据</button>
+      </div>
+    </form>
+
+    <section class="panel stats-panel">
+      <div class="panel-head"><h2>追踪概览</h2><span class="badge" id="statChain">—</span></div>
+      <div class="stats-grid">
+        <div class="stat"><span id="statNodes">0</span><em>地址</em></div>
+        <div class="stat"><span id="statEdges">0</span><em>资金关系</em></div>
+        <div class="stat"><span id="statVolume">0</span><em>追踪总量</em></div>
+        <div class="stat"><span id="statDepth">0</span><em>最大层级</em></div>
+      </div>
+      <div class="stat-sub" id="statSub">尚未开始追踪</div>
+    </section>
+
+    <section class="panel tabs-panel">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="clusters">关联集群</button>
+        <button class="tab" data-tab="pairs">疑似关联对</button>
+        <button class="tab" data-tab="edges">资金关系</button>
+        <button class="tab" data-tab="log">事件日志</button>
+      </div>
+      <div class="tab-body" id="tabBody">
+        <div class="empty-tip" id="tabEmpty">
+          运行一次追踪后，这里会列出资金关联集群、疑似同一实体的地址对与全部转账关系。
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============ 图谱区 ============ -->
+  <main class="stage">
+    <div class="stage-top">
+      <div class="stage-title">
+        <h2 id="stageTitle">资金关系图谱</h2>
+        <span class="stage-sub" id="stageSub">输入地址，查看分发与归集关系</span>
+      </div>
+      <div class="stage-actions">
+        <div class="path-box">
+          <input id="pathFrom" type="text" spellcheck="false" placeholder="起点地址" />
+          <span>→</span>
+          <input id="pathTo" type="text" spellcheck="false" placeholder="终点地址" />
+          <button type="button" id="pathBtn" class="ghost-btn">查找路径</button>
+          <button type="button" id="pathClear" class="icon-btn" title="清除路径" hidden>清除</button>
+        </div>
+        <button type="button" id="relayoutBtn" class="ghost-btn" title="重新计算布局">重新布局</button>
+        <button type="button" id="fitBtn" class="ghost-btn" title="适配视图">适配</button>
+        <div class="menu-wrap">
+          <button type="button" id="exportBtn" class="ghost-btn">导出</button>
+          <div class="menu" id="exportMenu" hidden>
+            <button type="button" data-export="json">导出 JSON 图数据</button>
+            <button type="button" data-export="csv">导出关系 CSV</button>
+            <button type="button" data-export="png">导出图片 PNG</button>
+          </div>
+        </div>
+        <button type="button" id="helpBtn" class="icon-btn" title="使用说明">?</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="graph"></canvas>
+
+      <div class="empty-state" id="emptyState">
+        <div class="empty-illustration">
+          <svg viewBox="0 0 260 160" aria-hidden="true">
+            <g stroke="currentColor" stroke-width="1.2" fill="none" opacity=".55">
+              <circle cx="130" cy="34" r="13"/>
+              <circle cx="58" cy="98" r="10"/><circle cx="115" cy="118" r="9"/>
+              <circle cx="180" cy="103" r="10"/><circle cx="232" cy="64" r="8"/>
+              <path d="M120 44 L68 88 M137 45 L122 109 M139 43 L171 95 M141 41 L225 61"/>
+            </g>
+            <circle cx="130" cy="34" r="3.5" fill="currentColor"/>
+            <circle cx="58" cy="98" r="2.5" fill="currentColor" opacity=".8"/>
+            <circle cx="115" cy="118" r="2.5" fill="currentColor" opacity=".8"/>
+            <circle cx="180" cy="103" r="2.5" fill="currentColor" opacity=".8"/>
+            <circle cx="232" cy="64" r="2" fill="currentColor" opacity=".8"/>
+          </svg>
+        </div>
+        <h3>开始资金链路追踪</h3>
+        <p>左侧输入地址后开始追踪：一个钱包向多个地址分散转账、多个地址向同一钱包归集、以及经过多层中转的地址，都会以图谱形式展开。</p>
+        <ul class="empty-points">
+          <li>自动识别 <b>分发中心</b> 与 <b>归集中心</b></li>
+          <li>支持 <b>2–4 层</b> 中转地址递归追踪</li>
+          <li>分析 <b>共同资金来源</b> 与疑似同一实体</li>
+        </ul>
+      </div>
+
+      <div class="loading" id="loading" hidden>
+        <div class="loading-card">
+          <div class="loading-head">
+            <span class="loading-title" id="loadingTitle">正在追踪资金流向…</span>
+            <button type="button" id="loadingCancel" class="icon-btn">停止</button>
+          </div>
+          <div class="progress"><i id="progressBar"></i></div>
+          <div class="loading-meta" id="loadingMeta">准备中…</div>
+        </div>
+      </div>
+
+      <div class="hud top-left" id="hudNetwork" hidden>
+        <span class="hud-dot"></span><span id="hudNetworkText">Ethereum</span>
+      </div>
+
+      <div class="legend" id="legend" hidden>
+        <span><i class="dot root"></i>查询地址</span>
+        <span><i class="dot fanout"></i>分发中心</span>
+        <span><i class="dot fanin"></i>归集中心</span>
+        <span><i class="dot transit"></i>回流/中转</span>
+        <span><i class="dot normal"></i>普通地址</span>
+      </div>
+
+      <div class="tooltip" id="tooltip" hidden></div>
+
+      <div class="zoom-ctrl">
+        <button type="button" id="zoomIn" title="放大">+</button>
+        <button type="button" id="zoomOut" title="缩小">−</button>
+        <button type="button" id="zoomReset" title="重置">⌂</button>
+      </div>
+
+      <aside class="detail" id="detail" hidden>
+        <div class="detail-head">
+          <div>
+            <div class="detail-label" id="detailLabel">—</div>
+            <div class="detail-addr mono" id="detailAddr">—</div>
+          </div>
+          <button type="button" id="detailClose" class="icon-btn">×</button>
+        </div>
+        <div class="detail-tags" id="detailTags"></div>
+        <div class="detail-metrics" id="detailMetrics"></div>
+        <div class="detail-section">
+          <h4>主要对手方</h4>
+          <div class="detail-list" id="detailCounterparties"></div>
+        </div>
+        <div class="detail-actions">
+          <button type="button" id="detailExpand" class="ghost-btn">展开此地址</button>
+          <button type="button" id="detailReroot" class="ghost-btn">以此为起点</button>
+          <button type="button" id="detailCopy" class="ghost-btn">复制地址</button>
+          <a id="detailExplorer" class="ghost-btn" target="_blank" rel="noopener">区块浏览器</a>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<div class="modal" id="helpModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>使用说明</h3>
+      <button type="button" id="helpClose" class="icon-btn">×</button>
+    </div>
+    <div class="modal-body">
+      <h4>它能做什么</h4>
+      <p>从一个地址出发，沿着真实链上转账递归追踪资金：查看某个钱包把钱分散到哪些地址（分发），或某个钱包的资金从哪些地址汇集而来（归集），并支持经过多层中转后的地址关联分析。</p>
+      <h4>方向说明</h4>
+      <ul>
+        <li><b>资金流向（分发）</b>：只跟随转出交易，展开“一对多”的分散路径。</li>
+        <li><b>资金来源（归集）</b>：只跟随转入交易，展开“多对一”的汇集路径。</li>
+        <li><b>双向</b>：同时展开进出两个方向，适合做整体关联分析。</li>
+      </ul>
+      <h4>读图方法</h4>
+      <ul>
+        <li>节点越大表示该地址在本次追踪中的资金量越大；箭头表示资金方向。</li>
+        <li>橙色节点为分发中心（转出到多个地址），蓝色节点为归集中心（从多个地址收款），紫色为存在资金回流的地址。</li>
+        <li>点击节点可查看详情、展开下一层、或改为新的起点；点击左侧列表中的集群可高亮整组地址。</li>
+      </ul>
+      <h4>数据与限制</h4>
+      <ul>
+        <li>数据来自 Blockscout 公共接口，无需 API Key；仅覆盖外部交易与 ERC-20 转账，不含合约内部调用与 NFT。</li>
+        <li>每家地址只抓取最近若干页并按金额排序取前 N 笔，超大交易所地址的结果为抽样，不代表全量。</li>
+        <li>追踪结果用于线索发现，地址关联不等于同一实体，请结合其他证据判断。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script src="assets/util.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/api_bsc.js"></script>
+<script src="assets/model.js"></script>
+<script src="assets/render.js"></script>
+<script src="assets/panels.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
