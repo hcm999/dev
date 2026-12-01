@@ -1,0 +1,24 @@
+HTTrack3.52-0 launched on Tue, 01 Dec 2026 22:14:27 at https://devdao.io/ +*.png +*.gif +*.jpg +*.jpeg +*.webp +*.avif +*.svg +*.css +*.js +*.woff2 +*.woff +*.ttf +*.otf +*.mp4 +*.webm -ad.doubleclick.net/* -mime:application/foobar
+(winhttrack -qwC2%Ps2u1%s%uN0%I0p3DaK0H0%kf2%f#f -F "Mozilla/5.0 (compatible; HTTrack/3.x; +https://www.httrack.com/)" -%F "<!-- Mirrored from {url} by HTTrack Website Copier/3.x [XR&CO], {date} -->" -%l "zh, en, *" https://devdao.io/ -O1 D:\质押\devdao质押数据\采集系统\官方dapp\devdao +*.png +*.gif +*.jpg +*.jpeg +*.webp +*.avif +*.svg +*.css +*.js +*.woff2 +*.woff +*.ttf +*.otf +*.mp4 +*.webm -ad.doubleclick.net/* -mime:application/foobar )
+
+Information, Warnings and Errors reported for this mirror:
+note:	the hts-log.txt file, and hts-cache folder, may contain sensitive information,
+	such as username/password authentication for websites mirrored in this project
+	do not share these files/folders if you want these information to remain private
+
+22:14:43	Warning: 	File not parsed, looks like binary: https://devdao.io/robots.txt
+22:18:56	Warning: 	Permanent Redirect for https://devdao.io/_next/
+22:18:56	Warning: 	File has moved from https://devdao.io/_next/ to /_next
+22:18:57	Error: 	"Not Found" (404) at link https://devdao.io/path/to/image.jpg (from https://devdao.io/_next/static/chunks/6924-d469c09fad669466.js)
+22:18:57	Warning: 	Permanent Redirect for https://devdao.io/v1/chains/{chainId}/safes/{address}/incoming-transfers/
+22:18:57	Warning: 	File has moved from https://devdao.io/v1/chains/{chainId}/safes/{address}/incoming-transfers/ to /v1/chains/%7BchainId%7D/safes/%7Baddress%7D/incoming-transfers
+22:18:58	Warning: 	Permanent Redirect for https://devdao.io/v1/chains/{chainId}/safes/{address}/module-transactions/
+22:18:58	Warning: 	File has moved from https://devdao.io/v1/chains/{chainId}/safes/{address}/module-transactions/ to /v1/chains/%7BchainId%7D/safes/%7Baddress%7D/module-transactions
+22:18:58	Warning: 	Permanent Redirect for https://devdao.io/v1/chains/{chainId}/safes/{address}/multisig-transactions/
+22:18:58	Warning: 	File has moved from https://devdao.io/v1/chains/{chainId}/safes/{address}/multisig-transactions/ to /v1/chains/%7BchainId%7D/safes/%7Baddress%7D/multisig-transactions
+22:19:01	Error: 	"Not Found" (404) at link https://devdao.io/v1/chains/%7BchainId%7D/safes/%7Baddress%7D/incoming-transfers (from https://devdao.io/v1/chains/{chainId}/safes/{address}/incoming-transfers/)
+22:19:01	Error: 	"Not Found" (404) at link https://devdao.io/v1/chains/%7BchainId%7D/safes/%7Baddress%7D/module-transactions (from https://devdao.io/v1/chains/{chainId}/safes/{address}/module-transactions/)
+22:19:01	Error: 	"Not Found" (404) at link https://devdao.io/v1/chains/%7BchainId%7D/safes/%7Baddress%7D/multisig-transactions (from https://devdao.io/v1/chains/{chainId}/safes/{address}/multisig-transactions/)
+
+HTTrack Website Copier/3.52-0 mirror complete in 4 minutes 34 seconds : 253 links scanned, 244 files written (10369256 bytes overall) [7647846 bytes received at 27911 bytes/sec], 4442461 bytes transferred using HTTP compression in 45 files, ratio 28%, 16.8 requests per connection
+(4 errors, 9 warnings, 0 messages)
