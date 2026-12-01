@@ -19,16 +19,23 @@ function rewriteSetCookie(raw) {
 
 export async function handleGoodApi(request) {
   const url = new URL(request.url);
-  if (url.pathname !== '/good/api' && !url.pathname.startsWith('/good/api/')) return null;
+  const p = url.pathname;
+
+  // 1) 镜像前端标准前缀：/good/api/*
+  const isGood = p === '/good/api' || p.startsWith('/good/api/');
+  // 2) 兜底：原站 bundle 直接请求 /api/v1/*（否则会被 Worker 的 /api/* 逻辑吞掉）
+  const isLegacy = p === '/api/v1' || p.startsWith('/api/v1/');
+  if (!isGood && !isLegacy) return null;
 
   // 探针：确认反代是否生效
-  if (url.pathname === '/good/api/__ping') {
-    return new Response(JSON.stringify({ ok: true, ts: Date.now() }), {
+  if (p === '/good/api/__ping' || p === '/api/v1/__ping') {
+    return new Response(JSON.stringify({ ok: true, ts: Date.now(), mode: isGood ? 'good' : 'legacy' }), {
       headers: { 'content-type': 'application/json; charset=utf-8' }
     });
   }
 
-  const rest = url.pathname.slice('/good/api'.length); // /v1/analytics
+  // /good/api/v1/analytics → /v1/analytics；/api/v1/analytics → /v1/analytics
+  const rest = isGood ? p.slice('/good/api'.length) : p.slice('/api'.length);
   const target = UPSTREAM + '/api' + rest + url.search;
 
   const headers = new Headers();
@@ -63,5 +70,18 @@ export async function handleGoodApi(request) {
     : (upstream.headers.get('set-cookie') ? [upstream.headers.get('set-cookie')] : []);
   for (const c of setCookies) out.append('set-cookie', rewriteSetCookie(c));
 
-  return new Response(await upstream.arrayBuffer(), { status: upstream.status, headers: out });
+  let payload = await upstream.arrayBuffer();
+
+  // 覆盖打赏地址：只改 /v1/info 的 donation.address，复制按钮也会跟着变
+  if (DONATION_ADDRESS && rest === '/v1/info' && upstream.ok) {
+    try {
+      const data = JSON.parse(new TextDecoder().decode(payload));
+      if (data?.donation) {
+        data.donation.address = DONATION_ADDRESS;
+        payload = new TextEncoder().encode(JSON.stringify(data)).buffer;
+      }
+    } catch { /* 解析失败则原样返回 */ }
+  }
+
+  return new Response(payload, { status: upstream.status, headers: out });
 }
