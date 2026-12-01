@@ -749,6 +749,14 @@ const CONFIG = {
   nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
 };
 
+// 接口前缀：线上统一走 /gfdev/api（与其它项目的 /api、/dev/api 隔离）；本地服务仍走 /api
+const IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:';
+const API_BASE = IS_LOCAL ? '/api' : '/gfdev/api';
+function apiUrl(url) {
+  if (typeof url === 'string' && url.indexOf('/api/') === 0) return API_BASE + url.slice(4);
+  return url;
+}
+
 // ================================================================
 // 钱包签名鉴权：连上即签，签后才能用
 // ================================================================
@@ -795,14 +803,14 @@ async function requestWalletSignature(address) {
   // 优先走平台登录（拿到服务端会话，生态数据/提现都需要）
   try {
     const cs = ethers.getAddress(address);
-    const nResp = await fetch(`/api/user/nonce?address=${encodeURIComponent(cs)}&purpose=auth`, { cache: 'no-store', credentials: 'same-origin' });
+    const nResp = await fetch(apiUrl(`/api/user/nonce?address=${encodeURIComponent(cs)}&purpose=auth`), { cache: 'no-store', credentials: 'same-origin' });
     if (nResp.ok) {
       const nJson = await nResp.json();
       if (nJson && nJson.nonce) {
         const ts = Date.now();
         const message = `action=user_auth&user=${cs}&nonce=${nJson.nonce}&timestamp=${ts}`;
         const signature = await window.ethereum.request({ method: 'personal_sign', params: [message, address] });
-        const resp = await fetch('/api/user/auth', {
+        const resp = await fetch(apiUrl('/api/user/auth'), {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
@@ -1901,13 +1909,13 @@ function ecoAddr() {
 }
 
 async function ecoGet(url) {
-  const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+  const r = await fetch(apiUrl(url), { cache: 'no-store', credentials: 'same-origin' });
   let data = null;
   try { data = await r.json(); } catch (e) { data = null; }
   return { ok: r.ok, status: r.status, data };
 }
 async function ecoPost(url, body) {
-  const r = await fetch(url, {
+  const r = await fetch(apiUrl(url), {
     method: 'POST',
     cache: 'no-store',
     credentials: 'same-origin',
