@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+<title>ANG 质押协议</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+<link rel="stylesheet" href="./assets/dapp/style.css">
+</head>
+<body>
+<div class="app-container">
+  <header class="top-header">
+    <div class="logo">ANG <a href="https://www.agentwin.vip/#/?code=AXJ4ET" target="_blank" style="font-weight:300;-webkit-text-fill-color:#4f8cff;color:#4f8cff;font-size:14px;text-decoration:none;">🟢 前往官方dapp</a></div>
+    <div class="header-actions">
+      <span class="network-badge" id="networkBadge">未连接</span>
+      <span class="wallet-address" id="walletAddress"></span>
+      <button class="wallet-btn" id="walletBtn">
+        <i class="fas fa-wallet" style="margin-right:4px;"></i>
+        <span id="walletBtnText">连接钱包</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== 首页 ===== -->
+  <div class="page active" id="page-home">
+    <div class="hero-section">
+      <div class="hero-icon">
+      </div>
+      <h1>ANG 质押协议</h1>
+      <p>链上质押 · 15 天 / 30 天双周期 · 本金保护</p>
+      <div style="margin-top:12px;">
+        <button class="hero-btn" onclick="navigateTo('stake')">
+          <i class="fas fa-rocket"></i> 立即质押
+        </button>
+      </div>
+    </div>
+
+    <div class="status-bar" id="contractStatusBar">
+      <div class="status-item">
+        <span class="dot-green" id="statusDot"></span>
+        <span id="statusText">加载中...</span>
+      </div>
+      <div class="status-item">
+        保护状态: <span class="val" id="statusProtection">--</span>
+      </div>
+      <div class="status-item">
+        LP储备: <span class="val" id="statusLp">--</span>
+      </div>
+    </div>
+
+   <div class="card" id="protectionDiagnosisCard">
+     <div class="card-title">🛡️ 熔断模式诊断</div>
+     <div class="protection-diag">
+       <div class="diag-row"><span class="diag-label">熔断模式激活</span><span class="diag-value" id="ppActive">--</span></div>
+       <div class="diag-row"><span class="diag-label">当前轮次</span><span class="diag-value" id="ppRound">--</span></div>
+       <div class="diag-row"><span class="diag-label">历史最高 LP USDT</span><span class="diag-value" id="ppHigh">--</span></div>
+       <div class="diag-row"><span class="diag-label">当前 LP USDT</span><span class="diag-value" id="ppCurrent">--</span></div>
+       <div class="diag-row"><span class="diag-label">触发阈值</span><span class="diag-value" id="ppTrigger">--</span></div>
+       <div class="diag-row"><span class="diag-label">本轮赎回比率</span><span class="diag-value" id="ppRatio">--</span></div>
+       <div class="diag-row"><span class="diag-label">未付承诺 USDT</span><span class="diag-value" id="ppUnpaid">--</span></div>
+       <div class="diag-row"><span class="diag-label">已付 USDT</span><span class="diag-value" id="ppPaid">--</span></div>
+       <div class="diag-row"><span class="diag-label">手动抽底池模式</span><span class="diag-value" id="ppManual">--</span></div>
+     </div>
+   </div>
+
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="num" id="homeNextOrderId">--</div>
+        <div class="label">累计订单</div>
+      </div>
+      <div class="stat-item">
+        <div class="num" id="homeTotalActive">--</div>
+        <div class="label">总活跃本金 (USDT)</div>
+      </div>
+      <div class="stat-item">
+        <div class="num" id="homeMyComp">--</div>
+        <div class="label">我的活跃本金</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">核心功能</div>
+      <div class="quick-actions">
+        <button class="qa-btn" onclick="navigateTo('stake')">
+          <i class="fas fa-hand-holding-usd"></i> 质押入口
+        </button>
+        <button class="qa-btn" onclick="navigateTo('orders')">
+          <i class="fas fa-list-ul"></i> 我的订单
+        </button>
+        <button class="qa-btn" onclick="navigateTo('profile')">
+          <i class="fas fa-user"></i> 个人中心
+        </button>
+        <button class="qa-btn" onclick="refreshAll()">
+          <i class="fas fa-sync"></i> 刷新数据
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 质押页面 ===== -->
+  <div class="page" id="page-stake">
+    <div class="stake-header">
+      <span class="title">💎 质押</span>
+      <span class="address" id="stakeAddress">--</span>
+    </div>
+    <div class="stake-info-grid">
+      <div class="stake-info-item">
+        <div class="label">总活跃本金 (USDT)</div>
+        <div class="value blue" id="stakeTotalActive">--</div>
+      </div>
+      <div class="stake-info-item">
+        <div class="label">保护状态</div>
+        <div class="value gold" id="stakeProtection" style="font-size:16px;">--</div>
+      </div>
+      <div class="stake-info-item">
+        <div class="label">最小/最大 (USDT)</div>
+        <div class="value" id="stakeRange" style="color:var(--text-primary);font-size:14px;">--</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">选择产品</div>
+      <div class="product-selector">
+        <div class="product-btn active" data-product="15" onclick="selectProduct(15)">
+          <div class="p-name">15 天</div>
+          <div class="p-rate" style="color:var(--green);">日利率 1.5% · 总 22.5%</div>
+        </div>
+        <div class="product-btn" data-product="30" onclick="selectProduct(30)">
+          <div class="p-name">30 天</div>
+          <div class="p-rate" style="color:var(--green);">日利率 2% · 总 60%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">质押数量</div>
+      <div class="stake-form">
+        <div class="form-group">
+          <label>质押数量 (USDT)</label>
+          <input type="number" id="stakeInput" placeholder="100 - 10000" step="1" min="100" />
+          <div class="range-labels">
+            <span>最小: <span id="minStakeLabel">100</span></span>
+            <span>最大: <span id="maxStakeLabel">10000</span></span>
+          </div>
+        </div>
+        <div class="stake-preview">
+          <div class="preview-row">
+            <span>产品</span>
+            <span style="color:var(--blue);font-weight:600;" id="previewProduct">15 天</span>
+          </div>
+          <div class="preview-row">
+            <span>预期收益</span>
+            <span style="color:var(--green);font-weight:600;" id="previewProfit">0.00 USDT</span>
+          </div>
+          <div class="preview-row">
+            <span>预计到期</span>
+            <span style="color:var(--text-primary);" id="previewEndTime">--</span>
+          </div>
+        </div>
+        <button class="btn-stake" id="stakeSubmitBtn">
+          <i class="fas fa-lock"></i> 质押
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">质押记录 <span class="badge" id="stakeRecordCount">0</span></div>
+      <div class="tabs" id="stakeTabs">
+        <button class="tab active" data-filter="all">全部</button>
+        <button class="tab" data-filter="staking">质押中</button>
+        <button class="tab" data-filter="redeemed">已赎回</button>
+        <button class="tab" data-filter="reinvested">已复投</button>
+      </div>
+      <div id="stakeRecords">
+        <div class="empty-state"><i class="fas fa-inbox"></i>暂无记录</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 订单中心 ===== -->
+  <div class="page" id="page-orders">
+    <div class="stake-header">
+      <span class="title">📋 订单中心</span>
+      <span class="address" id="orderCountBadge">0 笔</span>
+    </div>
+    <div class="card">
+      <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">
+        流程：质押 → 到期 → 赎回本金 → 复投（需再掏一份本金）。复投要求订单已赎回且未复投过。
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <button class="btn-sm green" onclick="batchRedeem()">🔄 批量赎回</button>
+        <button class="btn-sm purple" onclick="refreshOrders()">🔄 刷新</button>
+      </div>
+      <div id="orderList">
+        <div class="empty-state"><i class="fas fa-file-invoice"></i>暂无订单</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 个人中心 ===== -->
+  <div class="page" id="page-profile">
+    <div class="stake-header">
+      <span class="title">👤 个人中心</span>
+    </div>
+    <div class="profile-balance">
+      <div>
+        <div class="bal-label">活跃本金</div>
+        <div class="bal" id="profileComp">0.00</div>
+      </div>
+      <div>
+        <div class="bal-label">累计质押</div>
+        <div style="font-size:20px;font-weight:700;color:var(--gold);" id="profileTotalStaked">0.00</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📊 我的统计</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+        <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px;text-align:center;">
+          <div style="font-size:18px;font-weight:700;color:var(--blue);" id="pOrderCount">0</div>
+          <div style="font-size:11px;color:var(--text-secondary);">订单总数</div>
+        </div>
+        <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px;text-align:center;">
+          <div style="font-size:18px;font-weight:700;color:var(--gold);" id="pActiveStake">0.00</div>
+          <div style="font-size:11px;color:var(--text-secondary);">质押中</div>
+        </div>
+        <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px;text-align:center;">
+          <div style="font-size:18px;font-weight:700;color:var(--green);" id="pTotalProfit">0.00</div>
+          <div style="font-size:11px;color:var(--text-secondary);">累计收益</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔗 复投链追踪</div>
+      <div id="reinvestmentChain">
+        <div class="empty-state" style="padding:20px 0;">
+          <i class="fas fa-link" style="font-size:28px;"></i>
+          输入订单ID查看复投链
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <input type="number" id="chainOrderInput" placeholder="订单ID" style="flex:1;padding:10px 14px;background:var(--bg-input);border:1px solid var(--border-color);border-radius:var(--radius-sm);color:var(--text-primary);font-size:14px;outline:none;">
+        <button class="btn-sm blue" onclick="showReinvestmentChain()">查看</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" data-page="home"><i class="fas fa-home"></i><span>首页</span></button>
+  <button class="nav-item" data-page="stake"><i class="fas fa-hand-holding-usd"></i><span>质押</span></button>
+  <button class="nav-item" data-page="orders"><i class="fas fa-list-ul"></i><span>订单</span></button>
+  <button class="nav-item" data-page="profile"><i class="fas fa-user"></i><span>我的</span></button>
+</nav>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="./assets/dapp/app.js"></script>
+</body>
+</html>

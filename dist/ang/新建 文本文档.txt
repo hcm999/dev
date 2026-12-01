@@ -1,0 +1,14 @@
+ANG/
+├── index.html          展示端（原 ANG质押数据展示端1130日历墙）
+├── admin.html          管理端（原 ANG质押数据1130日历墙）
+├── dapp.html           质押 DApp（原 ang带诊断质押dapp）
+└── assets/
+    ├── common/         两端共用，改这里即可
+    │   ├── util.js            工具函数 + $ 选择器
+    │   ├── reinvest.js        复投识别 / 收益领取（含全局缓存）
+    │   ├── calendar.js        日历墙全部逻辑
+    │   ├── render-core.js     筛选 / 区间 / 图表联动 / 简报
+    │   └── style-base.css     两端一致的基础样式（106 条规则）
+    ├── show/           app.js (80 KB) + style.css (39 条专属规则)
+    ├── admin/          api-bsc.js / api.js / panels.js / app.js + style.css (57 条专属规则)
+    └── dapp/           app.js + style.css（独立，不依赖 common）
