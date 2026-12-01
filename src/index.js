@@ -5,7 +5,8 @@ import { handleAdmin } from './admin.js';
 import { handleUploadData } from './upload-data.js';
 import { handleUploadBatch } from './upload-batch.js';
 import { handleProjectData } from './project-data.js';
-import { handleGfdevApi } from './gfdev-proxy.js';   // ← 新增
+import { handleGfdevApi } from './gfdev-proxy.js';   // ← devdao 项目反代
+import { handleGoodApi } from './good-proxy.js';   // ← good 项目反代
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -25,6 +26,9 @@ const PAGE_MAP = {
   '/dev-admin': '/dev-admin.html',
   '/ck':        '/atmck.html',
   '/sc':        '/atmsc1121.html',
+
+  // good 项目（GT-Monitor SPA），前端 basename 为 /good
+  '/good':           '/good/index.html',
 };
 
 export default {
@@ -36,10 +40,14 @@ export default {
       return new Response(null, { headers: CORS });
     }
 
-    // 👇 新增：devdao 生态数据反代，只匹配 /gfdev/api/*
+    // devdao 生态数据反代，只匹配 /gfdev/api/*
     const gf = await handleGfdevApi(request);
     if (gf) return gf;
-    
+
+    // good 项目数据反代，只匹配 /good/api/*
+    const good = await handleGoodApi(request);
+    if (good) return good;
+
     try {
       // ============ API 路由 ============
       if (path === '/api/auth')         return await handleAuth(request, env);
