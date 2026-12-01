@@ -1,4 +1,4 @@
-// ============ 展示端应用层：登录鉴权 / 云端数据 / 图表 / 事件绑定 ============
+// ============ 展示端应用层：登录鉴权 / 云端数据 / 图表 / 日历墙 / 事件绑定 ============
 
 // ================================================================
 // 配置
@@ -38,6 +38,15 @@ let stats = {
     lpBalance: 0
 };
 let trendChart, unlockChart, expiryChart, addressTrendChart, cashflowChart;
+let calendarCursor = null, calendarSelectedDate = '', calendarToday = '';
+let calendarRangeStart = '', calendarRangeEnd = '';
+let calendarWallData = new Map();
+
+// ================================================================
+// 工具
+// ================================================================
+
+// 新增时间辅助函数
 
 async function connectWallet() {
     if (!window.ethereum) {
@@ -720,6 +729,7 @@ function updateAllCharts() {
     updateUnlockChart();
     updateExpiryChart();
     updateAddressTrendChart();
+    refreshCalendarWall();
 }
 
 function renderExpired() {
@@ -766,6 +776,9 @@ window.setTrendRange = setTrendRange;
 window.setExpiryRange = setExpiryRange;
 window.setDailyStatsRange = setDailyStatsRange;
 window.setAddressTrendRange = setAddressTrendRange;
+window.changeCalendarMonth = changeCalendarMonth;
+window.selectCalendarDate = selectCalendarDate;
+window.refreshCalendarWall = refreshCalendarWall;
 window.applyFilters = applyFilters;
 window.toggleCard = toggleCard;
 window.refreshLPPool = refreshLPPool;
@@ -809,6 +822,7 @@ window.addEventListener('load', async () => {
     if (savedHour !== null) dailyStartHour = Number(savedHour);
     const sel = document.getElementById('settleHourSelect');
     if (sel) sel.value = String(dailyStartHour);
+    refreshCalendarWall();
     const ok = await checkSession();
     if (!ok) {
         $('loginOverlay').style.display = 'flex';
