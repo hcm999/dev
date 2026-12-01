@@ -15,6 +15,13 @@ export async function handleGfdevApi(request) {
   const url = new URL(request.url);
   if (url.pathname !== '/gfdev/api' && !url.pathname.startsWith('/gfdev/api/')) return null;
 
+  // 探针：确认函数是否已生效
+  if (url.pathname === '/gfdev/api/__ping') {
+    return new Response(JSON.stringify({ ok: true, ts: Date.now() }), {
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  }
+
   const rest = url.pathname.slice('/gfdev/api'.length); // /user/nonce...
   const target = UPSTREAM + '/api' + rest + url.search;
 
