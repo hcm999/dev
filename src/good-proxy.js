@@ -4,6 +4,9 @@
 
 const UPSTREAM = 'https://gt-monitor.sev7ero.cc';
 
+// 打赏捐赠地址覆盖：留空则沿用原站 /api/v1/info 返回的地址
+const DONATION_ADDRESS = '0xeaa4d62d2d67050ef7edeb5c2592ac90be280000';
+
 function rewriteSetCookie(raw) {
   return raw.split(';').map(s => s.trim())
     .filter(s => {
