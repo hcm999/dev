@@ -232,6 +232,48 @@
             </div>
         </div>
 
+        <!-- DEV 日历墙：全部历史数据 + 未来90天预计赎回 -->
+        <div class="chart-card calendar-wall-card collapsible-card">
+            <div class="calendar-wall-header" onclick="toggleCard(this)">
+                <div>
+                    <div class="calendar-wall-title">📅 DEV 日历墙</div>
+                    <div class="calendar-wall-subtitle">全部历史质押/赎回 · 未来 90 天预计赎回（虚线格）</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <div class="calendar-month-switcher" onclick="event.stopPropagation()">
+                        <button type="button" class="calendar-month-btn" id="calendarPrevMonth" onclick="changeCalendarMonth(-1)" aria-label="上个月">‹</button>
+                        <div class="calendar-month-label" id="calendarMonthLabel">---- 年 -- 月</div>
+                        <button type="button" class="calendar-month-btn" id="calendarNextMonth" onclick="changeCalendarMonth(1)" aria-label="下个月">›</button>
+                    </div>
+                    <span class="collapse-icon">▼</span>
+                </div>
+            </div>
+            <div class="card-body-wrapper">
+            <div class="calendar-wall-layout">
+                <div>
+                    <div class="calendar-weekdays">
+                        <span class="calendar-weekday">日</span><span class="calendar-weekday">一</span><span class="calendar-weekday">二</span><span class="calendar-weekday">三</span><span class="calendar-weekday">四</span><span class="calendar-weekday">五</span><span class="calendar-weekday">六</span>
+                    </div>
+                    <div class="calendar-grid" id="calendarGrid"></div>
+                </div>
+                <aside class="calendar-detail">
+                    <div class="calendar-detail-label">日格明细</div>
+                    <div class="calendar-detail-date" id="calendarDetailDate">--</div>
+                    <div class="calendar-detail-content" id="calendarDetailContent">
+                        <div class="calendar-detail-empty">点击日期查看质押、赎回及预计赎回明细</div>
+                    </div>
+                </aside>
+            </div>
+            <div class="calendar-wall-legend">
+                <span class="calendar-legend-item calendar-stake-text"><i class="calendar-legend-dot"></i>质押</span>
+                <span class="calendar-legend-item calendar-redeem-text"><i class="calendar-legend-dot"></i>赎回</span>
+                <span class="calendar-legend-item"><i class="calendar-legend-box expected"></i>预计赎回</span>
+                <span class="calendar-legend-item"><i class="calendar-legend-box today"></i>今天</span>
+                <span class="calendar-legend-item"><i class="calendar-legend-box"></i>选中日</span>
+            </div>
+        </div>
+        </div>
+
         <div class="chart-card collapsible-card">
             <div class="card-header" onclick="toggleCard(this)">
                 <div style="display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;flex:1;gap:8px;">
@@ -494,6 +536,7 @@
 </div>
 <script src="./assets/common/util.js"></script>
 <script src="./assets/common/model.js"></script>
+<script src="./assets/common/calendar.js"></script>
 <script src="./assets/common/render-core.js"></script>
 <script src="./assets/show/app.js"></script>
 </body>
