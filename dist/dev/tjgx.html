@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>团队关系查询 - DevDao</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root {
+  --bg-primary:#0a0e1a; --bg-card:#111827; --bg-input:#1a2332; --border-color:#2a3a5a;
+  --text-primary:#e8edf5; --text-secondary:#8899bb; --text-muted:#4a5a7a;
+  --blue:#3b82f6; --purple:#8b5cf6; --green:#22c55e; --gold:#f59e0b; --red:#ef4444;
+  --gradient-main:linear-gradient(135deg,#3b82f6,#8b5cf6);
+  --radius:16px; --radius-sm:10px;
+}
+body {
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  background:var(--bg-primary); color:var(--text-primary); min-height:100vh; overflow-x:hidden;
+}
+.app { max-width:520px; margin:0 auto; padding:0 16px 40px; }
+.top { display:flex; align-items:center; gap:10px; padding:16px 0 12px; position:sticky; top:0; background:var(--bg-primary); z-index:20; }
+.top .title { font-size:18px; font-weight:700; background:var(--gradient-main); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.top .sub { font-size:11px; color:var(--text-muted); margin-left:auto; }
+.card { background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius); padding:14px; margin-bottom:14px; }
+label { font-size:12px; color:var(--text-secondary); display:block; margin-bottom:6px; }
+.input-row { display:flex; gap:8px; }
+input[type=text] {
+  flex:1; min-width:0; background:var(--bg-input); border:1px solid var(--border-color); color:var(--text-primary);
+  border-radius:var(--radius-sm); padding:11px 12px; font-size:13px; font-family:monospace; outline:none;
+}
+input[type=text]:focus { border-color:var(--blue); }
+.btn {
+  border:none; border-radius:var(--radius-sm); padding:11px 16px; font-size:13px; font-weight:600;
+  cursor:pointer; background:var(--gradient-main); color:#fff; white-space:nowrap; transition:opacity .2s;
+}
+.btn:disabled { opacity:.5; cursor:not-allowed; }
+.btn.ghost { background:transparent; border:1px solid var(--border-color); color:var(--text-secondary); }
+.wallet-line { display:flex; align-items:center; gap:8px; margin-top:10px; }
+.wallet-line .hint { font-size:11px; color:var(--text-muted); }
+.crumbs { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.crumb {
+  font-size:11px; font-family:monospace; color:var(--blue); background:var(--bg-input);
+  border:1px solid var(--border-color); border-radius:20px; padding:4px 10px; cursor:pointer;
+}
+.crumb.current { color:var(--gold); border-color:rgba(245,158,11,.45); cursor:default; }
+.crumb-sep { color:var(--text-muted); font-size:10px; }
+.stat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+.stat { background:var(--bg-input); border-radius:var(--radius-sm); padding:10px 8px; text-align:center; }
+.stat .num { font-size:17px; font-weight:700; color:var(--gold); font-variant-numeric:tabular-nums; }
+.stat .lbl { font-size:10px; color:var(--text-secondary); margin-top:2px; }
+.toolbar { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+.toolbar .count { font-size:12px; color:var(--text-secondary); }
+.toolbar .spacer { flex:1; }
+.list { display:flex; flex-direction:column; gap:8px; }
+.row {
+  display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--border-color);
+  border-radius:var(--radius-sm); background:rgba(26,35,50,.45); cursor:pointer; transition:border-color .2s, background .2s;
+}
+.row:hover { border-color:var(--blue); background:rgba(59,130,246,.08); }
+.row .left { flex:1; min-width:0; }
+.row .addr { font-family:monospace; font-size:13px; color:var(--text-primary); }
+.row .meta { font-size:11px; color:var(--text-muted); margin-top:3px; display:flex; gap:8px; flex-wrap:wrap; }
+.row .meta b { color:var(--text-secondary); font-weight:600; }
+.row .badge { font-size:10px; padding:2px 8px; border-radius:10px; background:rgba(139,92,246,.15); color:#c4b5fd; border:1px solid rgba(139,92,246,.35); }
+.row .arrow { color:var(--text-muted); font-size:12px; }
+.row .copy { color:var(--text-muted); font-size:12px; padding:4px; cursor:pointer; }
+.row .copy:hover { color:var(--blue); }
+.row.no-child { cursor:default; }
+.row.no-child:hover { border-color:var(--border-color); background:rgba(26,35,50,.45); }
+.empty { text-align:center; padding:36px 0; color:var(--text-muted); font-size:13px; }
+.empty i { display:block; font-size:34px; margin-bottom:10px; color:var(--border-color); }
+.err { display:none; margin-bottom:12px; padding:10px 12px; border-radius:var(--radius-sm); font-size:12px;
+  background:rgba(239,68,68,.12); border:1px solid rgba(239,68,68,.35); color:#fca5a5; }
+.err.show { display:block; }
+.more { width:100%; margin-top:12px; padding:10px; border-radius:var(--radius-sm); border:1px solid var(--border-color);
+  background:transparent; color:var(--text-secondary); font-size:12px; cursor:pointer; }
+.more:hover { border-color:var(--blue); color:var(--text-primary); }
+.toast {
+  position:fixed; left:50%; bottom:32px; transform:translateX(-50%) translateY(20px); opacity:0;
+  background:#151d2e; border:1px solid var(--border-color); color:var(--text-primary); font-size:12px;
+  padding:9px 16px; border-radius:20px; pointer-events:none; transition:all .25s; z-index:99; max-width:80vw;
+}
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+.footer { text-align:center; font-size:10px; color:var(--text-muted); margin-top:18px; line-height:1.7; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="title"><i class="fas fa-sitemap" style="font-size:15px;"></i> 团队关系查询</div>
+    <div class="sub">逐级查看</div>
+  </div>
+
+  <div class="card">
+    <label>输入要查询的钱包地址（从该地址开始逐级往下查）</label>
+    <div class="input-row">
+      <input id="addrInput" type="text" placeholder="0x..." autocomplete="off" spellcheck="false" />
+      <button class="btn" id="queryBtn">查询</button>
+    </div>
+    <div class="wallet-line">
+      <button class="btn ghost" id="walletBtn"><i class="fas fa-wallet"></i> 用我的钱包地址</button>
+      <span class="hint">仅读取地址，不需要签名</span>
+    </div>
+  </div>
+
+  <div class="err" id="errBox"></div>
+
+  <div class="card" id="resultCard" style="display:none;">
+    <div class="crumbs" id="crumbs"></div>
+    <div class="stat-grid">
+      <div class="stat"><div class="num" id="statDepth">1</div><div class="lbl">当前层级</div></div>
+      <div class="stat"><div class="num" id="statDirect">0</div><div class="lbl">直属成员</div></div>
+      <div class="stat"><div class="num" id="statTeam">0</div><div class="lbl">团队总人数</div></div>
+    </div>
+    <div class="toolbar">
+      <span class="count">下级列表</span>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="backBtn" style="display:none;padding:6px 12px;font-size:12px;"><i class="fas fa-arrow-left"></i> 返回上一级</button>
+    </div>
+    <div class="list" id="list"></div>
+    <button class="more" id="moreBtn" style="display:none;">加载更多</button>
+  </div>
+
+  <div class="footer">
+    数据来源：devdao.io 公开接口 / 仅供本人核对使用<br />
+    可逐级点击地址向下查看，也可点击上方路径返回任意层级
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:';
+  const API_BASE = IS_LOCAL ? '/api' : '/gfdev/api';
+  const PAGE_SIZE = 20;
+
+  const $ = id => document.getElementById(id);
+  const els = {
+    input: $('addrInput'), queryBtn: $('queryBtn'), walletBtn: $('walletBtn'),
+    err: $('errBox'), result: $('resultCard'), crumbs: $('crumbs'),
+    depth: $('statDepth'), direct: $('statDirect'), team: $('statTeam'),
+    list: $('list'), more: $('moreBtn'), back: $('backBtn'), toast: $('toast')
+  };
+
+  /** 从根到当前节点的路径栈 */
+  let stack = [];       // [{address, short}]
+  let page = 1;
+  let total = 0;
+  let loading = false;
+
+  const isAddr = s => /^0x[0-9a-fA-F]{40}$/.test((s || '').trim());
+  const short = a => a ? a.slice(0, 6) + '...' + a.slice(-4) : '--';
+  const num = v => {
+    const n = Number(v);
+    if (!isFinite(n)) return '0';
+    return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  };
+  const int = v => {
+    const n = Number(v);
+    return isFinite(n) ? n.toLocaleString('en-US') : '0';
+  };
+
+  let toastTimer = null;
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 1600);
+  }
+  function showErr(msg) {
+    els.err.textContent = msg;
+    els.err.classList.add('show');
+  }
+  function clearErr() {
+    els.err.textContent = '';
+    els.err.classList.remove('show');
+  }
+
+  async function api(path) {
+    const r = await fetch(API_BASE + path, { cache: 'no-store', credentials: 'same-origin' });
+    let data = null;
+    try { data = await r.json(); } catch (e) { data = null; }
+    return { ok: r.ok, status: r.status, data };
+  }
+
+  function renderCrumbs() {
+    els.crumbs.innerHTML = '';
+    stack.forEach((node, i) => {
+      if (i > 0) {
+        const sep = document.createElement('span');
+        sep.className = 'crumb-sep';
+        sep.textContent = '›';
+        els.crumbs.appendChild(sep);
+      }
+      const c = document.createElement('span');
+      c.className = 'crumb' + (i === stack.length - 1 ? ' current' : '');
+      c.textContent = i === 0 ? '根 ' + short(node.address) : short(node.address);
+      c.title = node.address;
+      if (i !== stack.length - 1) {
+        c.addEventListener('click', () => gotoIndex(i));
+      }
+      els.crumbs.appendChild(c);
+    });
+    els.depth.textContent = String(stack.length);
+    els.back.style.display = stack.length > 1 ? 'inline-block' : 'none';
+  }
+
+  function setRoot(address) {
+    stack = [{ address: address, short: short(address) }];
+    page = 1;
+    total = 0;
+    els.result.style.display = 'block';
+    els.input.value = address;
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('addr', address);
+      history.replaceState(null, '', u.toString());
+    } catch (e) {}
+  }
+
+  async function loadPage(append) {
+    if (loading || !stack.length) return;
+    loading = true;
+    els.more.disabled = true;
+    els.more.textContent = '加载中...';
+    clearErr();
+
+    const cur = stack[stack.length - 1].address;
+    const r = await api(`/referral/children/${cur}?page=${page}&page_size=${PAGE_SIZE}`);
+
+    loading = false;
+    els.more.disabled = false;
+    els.more.textContent = '加载更多';
+
+    if (!r.ok) {
+      const msg = (r.data && (r.data.error || r.data.message)) || ('接口返回 ' + r.status);
+      showErr(r.status === 403 ? '无权查看该地址的下级（' + msg + '）' : ('读取失败：' + msg));
+      if (!append) renderList([], 0, 0, true);
+      return;
+    }
+
+    const d = r.data || {};
+    const list = d.list || [];
+    total = d.total || 0;
+    const teamTotal = d.total_team_count != null ? d.total_team_count : total;
+
+    els.direct.textContent = int(total);
+    els.team.textContent = int(teamTotal);
+
+    renderList(list, total, teamTotal, !append, append);
+  }
+
+  function renderList(list, totalCount, teamTotal, reset, append) {
+    if (reset) els.list.innerHTML = '';
+
+    if (!append && list.length === 0) {
+      els.list.innerHTML = '<div class="empty"><i class="fas fa-users"></i>该地址暂无下级成员</div>';
+      els.more.style.display = 'none';
+      return;
+    }
+
+    list.forEach(m => {
+      const addr = m.user_address || m.address || '';
+      const level = m.view_level != null ? m.view_level : (m.level != null ? m.level : '');
+      const teamCount = m.team_count != null ? m.team_count : 0;
+      const perf = m.team_performance != null ? m.team_performance : 0;
+      const canDrill = Number(teamCount) > 0;
+
+      const row = document.createElement('div');
+      row.className = 'row' + (canDrill ? '' : ' no-child');
+      row.innerHTML =
+        '<div class="left">' +
+          '<div class="addr">' + short(addr) + '</div>' +
+          '<div class="meta">' +
+            '<span class="badge">' + (level === '' ? 'V-' : 'V' + level) + '</span>' +
+            '<span>团队 <b>' + int(teamCount) + '</b> 人</span>' +
+            '<span>业绩 <b>' + num(perf) + '</b></span>' +
+          '</div>' +
+        '</div>' +
+        '<span class="copy" title="复制完整地址"><i class="fas fa-copy"></i></span>' +
+        (canDrill ? '<span class="arrow"><i class="fas fa-chevron-right"></i></span>' : '');
+
+      const copyBtn = row.querySelector('.copy');
+      copyBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        copyText(addr);
+      });
+
+      if (canDrill) {
+        row.addEventListener('click', () => drillTo(addr));
+      }
+      els.list.appendChild(row);
+    });
+
+    const shown = els.list.querySelectorAll('.row').length;
+    els.more.style.display = shown < Number(totalCount) ? 'block' : 'none';
+  }
+
+  function drillTo(address) {
+    stack.push({ address: address, short: short(address) });
+    page = 1;
+    total = 0;
+    els.list.innerHTML = '';
+    renderCrumbs();
+    els.direct.textContent = '0';
+    els.team.textContent = '0';
+    loadPage(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function gotoIndex(i) {
+    if (i < 0 || i >= stack.length - 1) return;
+    stack = stack.slice(0, i + 1);
+    page = 1;
+    total = 0;
+    els.list.innerHTML = '';
+    renderCrumbs();
+    loadPage(false);
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      toast('已复制地址');
+    } catch (e) {
+      toast('复制失败，请手动复制');
+    }
+  }
+
+  function startQuery(raw) {
+    const addr = (raw || '').trim();
+    if (!isAddr(addr)) {
+      showErr('请输入正确的钱包地址（0x 开头，40 位十六进制）');
+      return;
+    }
+    clearErr();
+    setRoot(addr);
+    renderCrumbs();
+    loadPage(false);
+  }
+
+  els.queryBtn.addEventListener('click', () => startQuery(els.input.value));
+  els.input.addEventListener('keydown', e => { if (e.key === 'Enter') startQuery(els.input.value); });
+
+  els.walletBtn.addEventListener('click', async () => {
+    if (!window.ethereum) { toast('未检测到钱包插件'); return; }
+    try {
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      if (accounts && accounts[0]) {
+        els.input.value = accounts[0];
+        startQuery(accounts[0]);
+      }
+    } catch (e) {
+      toast('获取钱包地址失败');
+    }
+  });
+
+  els.more.addEventListener('click', () => {
+    page += 1;
+    loadPage(true);
+  });
+
+  els.back.addEventListener('click', () => {
+    gotoIndex(stack.length - 2);
+  });
+
+  // 支持 ?addr=0x... 直达
+  const preset = new URLSearchParams(location.search).get('addr');
+  if (preset) {
+    els.input.value = preset;
+    startQuery(preset);
+  }
+})();
+</script>
+</body>
+</html>
