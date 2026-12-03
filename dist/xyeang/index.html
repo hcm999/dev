@@ -5322,7 +5322,18 @@ window.ANG_DASH = {
         '0x5e5d2d6d94277585ed604cc3b6cdc3d0d9341842',
         '0xe9ca358a2e4bd54e1b74cadcb3932a655fca8749'
     ],                          // 原站固定的 5 个白名单监控地址
-    WL_VIA_ADMIN: false
+    WL_VIA_ADMIN: false,
+    // 历史买入种子（取自原站 data.json，lastBlock 之前的数据无需再扫链）
+    WL_BUY_SEED: {
+        lastBlock: 137182611,
+        rows: {
+            '0xb2b673186a593c2511d795d22ec98ffca245f1a5': { buys: 0, cost: 0, ang: 0, firstTs: 0, lastTs: 0 },
+            '0x9cdac5c8cc565898d6315997f9485941221cf735': { buys: 0, cost: 0, ang: 0, firstTs: 0, lastTs: 0 },
+            '0x8756f3692a7edd7983cae4ab025c58a8b33fdec4': { buys: 2, cost: 2000, ang: 8025.7316, firstTs: 1796176631, lastTs: 1796176668 },
+            '0x5e5d2d6d94277585ed604cc3b6cdc3d0d9341842': { buys: 5, cost: 5000, ang: 19744.2997, firstTs: 1796099489, lastTs: 1796176840 },
+            '0xe9ca358a2e4bd54e1b74cadcb3932a655fca8749': { buys: 3, cost: 2246, ang: 9040.4365, firstTs: 1796099287, lastTs: 1796099363 }
+        }
+    }
 };
 
 (function () {
@@ -5463,14 +5474,156 @@ window.ANG_DASH = {
     }
 
     async function chainBalances(addresses) {
-        var w3 = getChain();
         var out = {};
-        if (!w3 || !addresses.length) return out;
-        var ang = new w3.eth.Contract(ANG_ABI, CFG.ANG_TOKEN);
+        if (!addresses.length) return out;
         await Promise.all(addresses.map(async function (a) {
-            try { out[a] = wei2n(await ang.methods.balanceOf(a).call()); } catch (e) { out[a] = 0; }
+            try {
+                var r = await rpcCall('eth_call', [{ to: CFG.ANG_TOKEN, data: '0x70a08231' + a.replace(/^0x/, '').padStart(64, '0') }, 'latest']);
+                out[a] = wei2n(r);
+            } catch (e) { out[a] = 0; }
         }));
         return out;
+    }
+
+    // ---------- 直连 JSON-RPC（余额/日志/回执，避免 web3 兼容问题） ----------
+    var TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+    var USDT_TOKEN = '0x55d398326f99059ff775485246999027b3197955';
+    var WL_CACHE_KEY = 'ang_wl_buys_v3';
+    var _rpcNode = '';
+    var _wlScanning = null;
+
+    function hexN(n) { return '0x' + Number(n).toString(16); }
+    function pad32(a) { return '0x' + String(a).toLowerCase().replace(/^0x/, '').padStart(64, '0'); }
+
+    async function rpcCall(method, params) {
+        var nodes = _rpcNode ? [_rpcNode].concat(CFG.RPC_NODES) : CFG.RPC_NODES.slice();
+        var lastErr = null;
+        for (var i = 0; i < nodes.length; i++) {
+            try {
+                var r = await fetch(nodes[i], {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: method, params: params })
+                });
+                if (!r.ok) { lastErr = new Error('HTTP ' + r.status); continue; }
+                var j = await r.json();
+                if (j && j.error) { lastErr = new Error(j.error.message || 'RPC error'); continue; }
+                if (j && j.result !== undefined) { _rpcNode = nodes[i]; return j.result; }
+            } catch (e) { lastErr = e; }
+        }
+        throw lastErr || new Error('RPC 不可用');
+    }
+
+    function loadWlCache() {
+        try { return JSON.parse(localStorage.getItem(WL_CACHE_KEY) || 'null'); } catch (e) { return null; }
+    }
+    function saveWlCache(obj) {
+        try { localStorage.setItem(WL_CACHE_KEY, JSON.stringify(obj)); } catch (e) {}
+    }
+
+    async function findDeployBlock(latest) {
+        try {
+            var c0 = await rpcCall('eth_getCode', [CFG.ANG_TOKEN, 'latest']);
+            if (!c0 || c0 === '0x') return Math.max(1, latest - 200000);
+            var lo = 1, hi = latest;
+            while (lo < hi) {
+                var mid = Math.floor((lo + hi) / 2);
+                var c = await rpcCall('eth_getCode', [CFG.ANG_TOKEN, hexN(mid)]);
+                if (c && c !== '0x') hi = mid; else lo = mid + 1;
+            }
+            return Math.max(1, lo - 1);
+        } catch (e) { return Math.max(1, latest - 200000); }
+    }
+
+    // 从链上增量索引白名单买入（ANG 转入 + 同交易 USDT 支出 = 成本）
+    // 历史买入用 WL_BUY_SEED 种子，之后从种子区块开始增量扫链
+    async function scanWhitelistBuys(addresses, latest) {
+        var seed = CFG.WL_BUY_SEED || { lastBlock: 0, rows: {} };
+        var cache = loadWlCache();
+        if (!cache || cache.token !== CFG.ANG_TOKEN || cache.scannedTo > latest) {
+            cache = { token: CFG.ANG_TOKEN, scannedTo: 0, buys: {} };
+        }
+        var base = cache.scannedTo > 0 ? cache.scannedTo : (seed.lastBlock || 0);
+        var start = base + 1;
+        var found = [], lastOk = base;
+        if (start <= latest && base > 0) {
+            // 节点单次请求上限约 1 万块；每次加载最多补 40 段（约 3 天），逐步追平
+            var CHUNK = 9000, CONC = 2, MAX = 40, tasks = [];
+            for (var b = start; b <= latest && tasks.length < MAX; b += CHUNK) tasks.push([b, Math.min(b + CHUNK - 1, latest)]);
+            var topics = [TRANSFER_TOPIC, null, addresses.map(pad32)];
+            for (var i = 0; i < tasks.length; i += CONC) {
+                var batch = tasks.slice(i, i + CONC);
+                var res = await Promise.all(batch.map(function (t) {
+                    return rpcCall('eth_getLogs', [{
+                        address: CFG.ANG_TOKEN, fromBlock: hexN(t[0]), toBlock: hexN(t[1]), topics: topics
+                    }]).then(function (x) { return { ok: true, logs: x || [] }; })
+                      .catch(function () { return { ok: false, logs: [] }; });
+                }));
+                var failed = false;
+                res.forEach(function (r, k) {
+                    if (!r.ok) { failed = true; return; }
+                    lastOk = batch[k][1];
+                    r.logs.forEach(function (lg) {
+                        if (!lg.topics || lg.topics.length < 3) return;
+                        var to = '0x' + lg.topics[2].slice(26).toLowerCase();
+                        try { found.push({ addr: to, tx: lg.transactionHash, block: parseInt(lg.blockNumber, 16), value: Number(BigInt(lg.data)) / 1e18 }); } catch (e) {}
+                    });
+                });
+                if (failed) break;
+                if (tasks.length > 2) setStatus('🔎 索引白名单买入记录 ' + Math.min(i + CONC, tasks.length) + ' / ' + tasks.length + ' 段…');
+            }
+        }
+
+        var map = {};
+        Object.keys(cache.buys || {}).forEach(function (a) {
+            (cache.buys[a] || []).forEach(function (x) { map[x.addr + '|' + x.tx] = x; });
+        });
+        found.forEach(function (x) { if (!map[x.addr + '|' + x.tx]) map[x.addr + '|' + x.tx] = x; });
+        var buys = Object.keys(map).map(function (k) { return map[k]; });
+
+        // 补全每笔交易的 USDT 成本与区块时间
+        var needTx = buys.filter(function (x) { return x.cost == null; });
+        var txHashes = [];
+        needTx.forEach(function (x) { if (txHashes.indexOf(x.tx) < 0) txHashes.push(x.tx); });
+        var receipts = {};
+        for (var i = 0; i < txHashes.length; i += 3) {
+            var part = txHashes.slice(i, i + 3);
+            var rr = await Promise.all(part.map(function (h) {
+                return rpcCall('eth_getTransactionReceipt', [h]).catch(function () { return null; });
+            }));
+            part.forEach(function (h, k) { receipts[h] = rr[k]; });
+        }
+        var needBlock = buys.filter(function (x) { return !x.ts; }).map(function (x) { return x.block; });
+        var blockTs = {};
+        var uniq = needBlock.filter(function (v, i) { return needBlock.indexOf(v) === i; });
+        for (var i = 0; i < uniq.length; i += 3) {
+            var part = uniq.slice(i, i + 3);
+            var bb = await Promise.all(part.map(function (bn) {
+                return rpcCall('eth_getBlockByNumber', [hexN(bn), false]).catch(function () { return null; });
+            }));
+            part.forEach(function (bn, k) { blockTs[bn] = bb[k] ? parseInt(bb[k].timestamp, 16) : 0; });
+        }
+        buys.forEach(function (x) {
+            if (x.cost == null) {
+                var rc = receipts[x.tx], cost = 0;
+                if (rc && rc.logs) {
+                    rc.logs.forEach(function (lg) {
+                        if (!lg.address || String(lg.address).toLowerCase() !== USDT_TOKEN) return;
+                        if (!lg.topics || lg.topics[0] !== TRANSFER_TOPIC || lg.topics.length < 3) return;
+                        var from = '0x' + lg.topics[1].slice(26).toLowerCase();
+                        if (from !== x.addr) return;
+                        try { cost += Number(BigInt(lg.data)) / 1e18; } catch (e) {}
+                    });
+                }
+                x.cost = cost;
+            }
+            if (!x.ts) x.ts = blockTs[x.block] || 0;
+        });
+
+        var valid = buys.filter(function (x) { return x.cost > 0; });
+        var keep = {};
+        valid.forEach(function (x) { (keep[x.addr] = keep[x.addr] || []).push({ addr: x.addr, tx: x.tx, block: x.block, value: x.value, cost: x.cost, ts: x.ts }); });
+        saveWlCache({ token: CFG.ANG_TOKEN, scannedTo: lastOk, buys: keep });
+        return valid;
     }
 
     async function fetchAdminWhitelist() {
@@ -5492,7 +5645,7 @@ window.ANG_DASH = {
         return poolUsdt * angIn / (poolAng + angIn);
     }
 
-    // 用链上持仓 + 底池价，构建白名单页需要的数据（买入成本需历史索引，这里置 0）
+    // 用链上持仓 + 买入记录（ANG 转入 / 同交易 USDT 支出）构建白名单页数据
     async function buildWhitelistFromChain(pool) {
         if (!pool || !(pool.lpAng > 0)) return null;
         var addrs = (CFG.WL_ADDRESSES && CFG.WL_ADDRESSES.length)
@@ -5500,37 +5653,67 @@ window.ANG_DASH = {
             : (CFG.WL_VIA_ADMIN ? await fetchAdminWhitelist() : []);
         addrs = addrs.filter(function (a, i) { return /^0x[0-9a-f]{40}$/.test(a) && addrs.indexOf(a) === i; });
         if (!addrs.length) return null;
+
+        var latest = 0;
+        try { latest = parseInt(await rpcCall('eth_blockNumber', []), 16); } catch (e) {}
         var bal = await chainBalances(addrs);
+        var buys = [];
+        if (latest) {
+            try { buys = await scanWhitelistBuys(addrs, latest); }
+            catch (e) { console.warn('[wl-scan]', e); }
+        }
+        var byAddr = {};
+        buys.forEach(function (x) { (byAddr[x.addr] = byAddr[x.addr] || []).push(x); });
+
         var price = pool.lpUsdt / pool.lpAng;
         var rows = addrs.map(function (a) {
             var b = bal[a] || 0;
-            return { addr: a, buys: 0, firstTs: 0, lastTs: 0, cost: 0, ang: 0, avgCost: 0,
-                balance: b, spot: b * price, ammOut: ammOut(pool.lpUsdt, pool.lpAng, b), pnl: 0, pnlPct: 0 };
+            var seedRow = (CFG.WL_BUY_SEED && CFG.WL_BUY_SEED.rows && CFG.WL_BUY_SEED.rows[a]) || {};
+            var seen = {}, cnt = num(seedRow.buys), cost = num(seedRow.cost), ang = num(seedRow.ang);
+            var firstTs = num(seedRow.firstTs), lastTs = num(seedRow.lastTs);
+            (byAddr[a] || []).forEach(function (x) {
+                if (seen[x.tx]) return;
+                seen[x.tx] = 1; cnt++;
+                cost += x.cost; ang += x.value;
+                if (x.ts) { if (!firstTs || x.ts < firstTs) firstTs = x.ts; if (x.ts > lastTs) lastTs = x.ts; }
+            });
+            var spot = b * price;
+            return { addr: a, buys: cnt, firstTs: firstTs, lastTs: lastTs,
+                cost: cost, ang: ang, avgCost: ang > 0 ? cost / ang : 0,
+                balance: b, spot: spot, ammOut: ammOut(pool.lpUsdt, pool.lpAng, b),
+                pnl: cost > 0 ? spot - cost : 0, pnlPct: cost > 0 ? (spot - cost) / cost * 100 : 0 };
         });
+
         var totalBal = rows.reduce(function (s, r) { return s + r.balance; }, 0);
         var totalSpot = rows.reduce(function (s, r) { return s + r.spot; }, 0);
+        var totalCost = rows.reduce(function (s, r) { return s + r.cost; }, 0);
+        var totalAng = rows.reduce(function (s, r) { return s + r.ang; }, 0);
         var sumAlone = rows.reduce(function (s, r) { return s + r.ammOut; }, 0);
         var allOut = ammOut(pool.lpUsdt, pool.lpAng, totalBal);
         var remainUsdt = pool.lpUsdt - allOut, remainAng = pool.lpAng + totalBal;
         var avgSell = totalBal > 0 ? allOut / totalBal : 0;
+        var pnl = totalCost > 0 ? totalSpot - totalCost : 0;
+        var realized = totalCost > 0 ? allOut - totalCost : 0;
         var t = calcTotals(), activeStake = t.active || 0;
         return {
             price: price, lpUsdt: pool.lpUsdt, lpAng: pool.lpAng,
             trigger: pool.trigger || 0, totalStake: t.total || 0, activeStake: activeStake,
-            sellFeePct: 0, buyRecords: 0, lastBlock: 0,
+            sellFeePct: 0, buyRecords: buys.length, lastBlock: latest,
             generatedAt: Math.floor(Date.now() / 1000),
             rows: rows,
-            totals: { balance: totalBal, cost: 0, ang: 0, avgCost: 0, spot: totalSpot, pnl: 0, pnlPct: 0,
+            totals: { balance: totalBal, cost: totalCost, ang: totalAng,
+                avgCost: totalAng > 0 ? totalCost / totalAng : 0,
+                spot: totalSpot, pnl: pnl, pnlPct: totalCost > 0 ? pnl / totalCost * 100 : 0,
                 ammOut: allOut, sumAlone: sumAlone, avgSellPrice: avgSell,
                 slippagePct: price > 0 ? (avgSell / price - 1) * 100 : 0,
                 priceImpactPct: price > 0 ? (avgSell / price - 1) * 100 : 0,
-                realizedPnl: 0, realizedPnlPct: 0 },
+                realizedPnl: realized, realizedPnlPct: totalCost > 0 ? realized / totalCost * 100 : 0 },
             after: { remainUsdt: remainUsdt, remainAng: remainAng,
                 foamBefore: pool.lpUsdt > 0 ? activeStake / pool.lpUsdt * 100 : 0,
                 foamAfter: remainUsdt > 0 ? activeStake / remainUsdt * 100 : null,
                 activeFoamBefore: pool.lpUsdt > 0 ? activeStake / pool.lpUsdt * 100 : 0,
                 activeFoamAfter: remainUsdt > 0 ? activeStake / remainUsdt * 100 : null },
-            _noCost: true
+            _noCost: totalCost <= 0
         };
     }
 
