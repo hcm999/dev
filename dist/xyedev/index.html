@@ -3085,16 +3085,16 @@ function renderHomeKpis() {
     const t = calcTotals(), g = GLOBAL || {};
     const bd = bubbleData();
     const lpf = lpFuseData();
-    let f7 = { total: 0, cnt: 0 }, f15 = { total: 0, cnt: 0 }, f30 = { total: 0, cnt: 0 };
-    try { f7 = futurePayout(7, false); f15 = futurePayout(15, false); f30 = futurePayout(30, false); } catch (e) {}
+    let f7 = { totalWithOverdue: 0, cntWithOverdue: 0 }, f15 = { totalWithOverdue: 0, cntWithOverdue: 0 }, f30 = { totalWithOverdue: 0, cntWithOverdue: 0 };
+    try { f7 = futurePayout(7, true); f15 = futurePayout(15, true); f30 = futurePayout(30, true); } catch (e) {}
     let day = { rate: 0, upRate: 0, label: "—", unstakedAmt: 0, hasDue: false };
     try { day = dailyRatesFromOrders(displayDayWindow()); } catch (e) {}
     let wt = { newCnt: 0, newAmt: 0, leftCnt: 0, leftAmt: 0 };
     try { wt = walletFlow(30).today; } catch (e) {}
 
-    // 三档到期本息相对底池的"吃水线"：决定卡片配色
+    // 三档到期本息（含逾期）相对底池的"吃水线"：决定卡片配色
     const cover = a => bd.pool > 0 ? a / bd.pool * 100 : 0;
-    const c7 = cover(f7.total), c15 = cover(f15.total), c30 = cover(f30.total);
+    const c7 = cover(f7.totalWithOverdue), c15 = cover(f15.totalWithOverdue), c30 = cover(f30.totalWithOverdue);
     const dueCls  = c => (c >= 100 ? "danger" : (c >= 60 ? "hl" : ""));
     const dueColor = c => (c >= 100 ? "#ff6b6b" : (c >= 60 ? "#ffb84d" : "#ffd8a8"));
 
@@ -3102,12 +3102,12 @@ function renderHomeKpis() {
         { v: bd.pool > 0 ? fmt(bd.pool) : "-", c: "#00bcd4", cls: "hl",
           w: lpf.high > 0 ? bd.pool / lpf.high * 100 : 0,
           l: "💧 LP 底池" + (lpf.high > 0 ? " · 高位 " + (bd.pool / lpf.high * 100).toFixed(0) + "%" : "") },
-        { v: fmt(f7.total), c: dueColor(c7), cls: dueCls(c7), w: c7,
-          l: "📅 7 天内到期本息 · " + f7.cnt + " 单 · 底池 " + c7.toFixed(0) + "%" },
-        { v: fmt(f15.total), c: dueColor(c15), cls: dueCls(c15), w: c15,
-          l: "📅 15 天内到期本息 · " + f15.cnt + " 单 · 底池 " + c15.toFixed(0) + "%" },
-        { v: fmt(f30.total), c: dueColor(c30), cls: dueCls(c30), w: c30,
-          l: "📅 30 天内到期本息 · " + f30.cnt + " 单 · 底池 " + c30.toFixed(0) + "%" },
+        { v: fmt(f7.totalWithOverdue), c: dueColor(c7), cls: dueCls(c7), w: c7,
+          l: "📅 7 天内到期本息 · 含逾期 · " + f7.cntWithOverdue + " 单 · 底池 " + c7.toFixed(0) + "%" },
+        { v: fmt(f15.totalWithOverdue), c: dueColor(c15), cls: dueCls(c15), w: c15,
+          l: "📅 15 天内到期本息 · 含逾期 · " + f15.cntWithOverdue + " 单 · 底池 " + c15.toFixed(0) + "%" },
+        { v: fmt(f30.totalWithOverdue), c: dueColor(c30), cls: dueCls(c30), w: c30,
+          l: "📅 30 天内到期本息 · 含逾期 · " + f30.cntWithOverdue + " 单 · 底池 " + c30.toFixed(0) + "%" },
         { v: bd.pool > 0 ? bd.txtActive : "-",
           c: (bd.bActive >= 300 || bd.fused) ? "#ff6b6b" : "#ffb84d",
           cls: (bd.bActive >= 300 || bd.fused) ? "danger" : "hl",
@@ -3231,7 +3231,7 @@ function renderStats() {
         { v: fmt(t.last24), l: "近 24h 新增质押（" + t.last24Cnt + " 单）", c: "#51cf66" },
         { v: g.lpUsdt != null ? fmt(g.lpUsdt) : "-", l: "LP 池 UUSD 储备（底池金额）", c: "#00bcd4" },
         { v: fmt(bd.redeemable), l: "💧 可兑换金额 = 底池 − 同时全部卖出实得 (UUSD)" + (bd.sellOut > 0 ? " · 卖出实得 " + fmt(bd.sellOut, 2) : ""), c: "#26c6da" },
-        { v: bd.txtTotal, l: "🫧 本金泡沫率 = 累计质押本金 " + fmt(bd.totalStake) + " ÷ 底池 · 活跃质押÷底池 " + bd.txtActive, c: "#ffb84d", cls: "hl" },
+        { v: bd.txtActive, l: "🫧 本金泡沫率 = 在押本金 " + fmt(bd.activeStake) + " ÷ 底池", c: "#ffb84d", cls: "hl" },
         { v: bd.txtPayout, l: "💥 本息泡沫率 = 活跃质押本息 " + fmt(bd.activePayout) + " ÷ 底池", c: "#ff6b6b", cls: "danger" },
         { v: day.hasDue ? day.rate.toFixed(2) + "%" : "-", l: "🔁 当天复投率 = 当日已复投 ÷ 当日已赎回（15+30天）· " + day.label + " · 分母 " + fmt(day.unstakedAmt, 2), c: "#ffb84d", cls: "hl" }
     ];
