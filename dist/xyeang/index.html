@@ -569,6 +569,12 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     <button class="nav-btn" data-nav="overdue" onclick="switchPage('overdue')">⏰ 已到期未赎回</button>
     <button class="nav-btn" data-nav="whitelist" onclick="switchPage('whitelist')">🪙 白名单监控</button>
     <button class="nav-btn" data-nav="overview" onclick="switchPage('overview')">📐 数据总览 / 对账</button>
+    <span class="field" style="flex:0 0 auto;align-self:center;white-space:nowrap;">时间口径
+        <select id="dayAnchor" onchange="onDayAnchorChange()" title="按北京时间切换日切点">
+            <option value="8" selected>北京时间 8:00</option>
+            <option value="0">北京时间 0:00</option>
+        </select>
+    </span>
     <span class="nav-spacer"></span>
     <span class="nav-hint">开盘 2026-10-23</span>
 </div>
@@ -844,7 +850,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     </div>
     <div class="toolbar">
         <span class="field">15天周期利润率<input type="number" id="rate15" value="22.5" step="0.1" min="0" style="width:64px;" onchange="onFcChange()">%</span>
-        <span class="field">30天周期利润率<input type="number" id="rate30" value="30" step="0.1" min="0" style="width:64px;" onchange="onFcChange()">%</span>
+        <span class="field">30天周期利润率<input type="number" id="rate30" value="60" step="0.1" min="0" style="width:64px;" onchange="onFcChange()">%</span>
         <span class="field">到期兑付（提现）比例<input type="number" id="payRatio" value="50" step="1" min="0" max="100" style="width:64px;" onchange="onFcChange()">%</span>
         <label class="field"><input type="checkbox" id="fcIncludeOverdue" checked onchange="onFcChange()"> 计入已到期未赎回（逾期）</label>
         <button class="btn btn-ghost" onclick="onFcChange()">🔄 重算</button>
@@ -2685,13 +2691,15 @@ function buildWallets() {
 
 function calcTotals() {
     const now = Math.floor(Date.now() / 1000);
-    const t = { addrs: WALLETS.length, orders: ALL_ORDERS.length,
+    const t = { addrs: WALLETS.length, orders: ALL_ORDERS.length, activeAddrs: 0, activeOrders: 0, activePayout: 0,
         total: 0, active: 0, a15: 0, a30: 0, c15: 0, c30: 0, c15all: 0, c30all: 0, amt15all: 0, amt30all: 0,
         restake: 0, restakeCnt: 0, restakeActive: 0, restake15: 0, restake30: 0, restakeRate: 0,
         unstaked: 0, unstakedCnt: 0, matured: 0, maturedCnt: 0, profit: 0, today: 0, todayCnt: 0, last24: 0, last24Cnt: 0 };
+    const activeSet = new Set(), allSet = new Set();
     const todayStr = formatDate(new Date());
     ALL_ORDERS.forEach(o => {
         t.total += o.amount;
+        if (o.wallet) allSet.add(o.wallet);
         if (o.restaked) {
             t.restake += o.amount; t.restakeCnt++;
             if (o.periodDays === 15) t.restake15 += o.amount; else t.restake30 += o.amount;
@@ -2699,13 +2707,17 @@ function calcTotals() {
         }
         if (o.periodDays === 15) { t.c15all++; t.amt15all += o.amount; } else { t.c30all++; t.amt30all += o.amount; }
         if (!o.unstaked) {
-            t.active += o.amount; t.profit += o.profitUSDT;
+            t.active += o.amount; t.profit += o.profitUSDT; t.activeOrders++;
+            t.activePayout += o.amount + Number(o.profitUSDT || 0);
+            if (o.wallet) activeSet.add(o.wallet);
             if (o.periodDays === 15) { t.a15 += o.amount; t.c15++; } else { t.a30 += o.amount; t.c30++; }
             if (now >= o.maturityTs) { t.matured += o.amount; t.maturedCnt++; }
             if (tsToDateStr(o.maturityTs) === todayStr) { t.today += o.amount; t.todayCnt++; }
         } else { t.unstaked += o.amount; t.unstakedCnt++; }
         if (o.stakeTs >= now - 86400) { t.last24 += o.amount; t.last24Cnt++; }
     });
+    t.activeAddrs = activeSet.size;
+    t.addrs = allSet.size;
     t.activeShare15 = t.active ? t.a15 / t.active * 100 : 0;
     t.activeShare30 = t.active ? t.a30 / t.active * 100 : 0;
     t.restakeRate = t.total ? t.restake / t.total * 100 : 0;
@@ -2748,6 +2760,29 @@ function futureExpiry(days) {
     return { amt: amt, cnt: cnt };
 }
 
+// 未来 N 天内到期本息；includeOverdue=true 时把已到期未赎回的本息一并计入
+function futurePayout(days, includeOverdue) {
+    const now = Math.floor(Date.now() / 1000);
+    const endTs = now + days * 86400;
+    let amt = 0, profit = 0, cnt = 0, overdueAmt = 0, overdueProfit = 0, overdueCnt = 0;
+    ALL_ORDERS.forEach(o => {
+        if (o.unstaked) return;
+        const m = maturityOf(o);
+        if (m <= now) {
+            if (includeOverdue) { overdueAmt += o.amount; overdueProfit += Number(o.profitUSDT || 0); overdueCnt++; }
+            return;
+        }
+        if (m < endTs) { amt += o.amount; profit += Number(o.profitUSDT || 0); cnt++; }
+    });
+    const total = amt + profit;
+    const overdueTotal = overdueAmt + overdueProfit;
+    return {
+        amt: amt, profit: profit, total: total, cnt: cnt,
+        overdueAmt: overdueAmt, overdueProfit: overdueProfit, overdueTotal: overdueTotal, overdueCnt: overdueCnt,
+        amtWithOverdue: amt + overdueAmt, totalWithOverdue: total + overdueTotal, cntWithOverdue: cnt + overdueCnt
+    };
+}
+
 const EXPIRED_KEY = "已到期未赎回";
 function buildExpiry(days) {
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -2779,16 +2814,19 @@ function bubbleData() {
     const t = calcTotals(), f = lpFuseData(), g = GLOBAL || {};
     const pool = f.cur > 0 ? f.cur : (g.lpUsdt > 0 ? g.lpUsdt : 0);
     const trigger = f.trigger > 0 ? f.trigger : 0;
-    const redeemable = Math.max(0, pool - trigger);
-    const totalStake = t.total, activeStake = t.active;
+    // 可兑换金额 = 底池 − 熔断线 − 持币地址同时全部卖出实得
+    const sellOut = (window.WL_DATA && window.WL_DATA.totals && window.WL_DATA.totals.ammOut) || 0;
+    const redeemable = Math.max(0, pool - trigger - sellOut);
+    const totalStake = t.total, activeStake = t.active, activePayout = t.activePayout || 0;
     const bTotal = pool > 0 ? totalStake / pool * 100 : 0;
     const bRedeem = redeemable > 0 ? totalStake / redeemable * 100 : Infinity;
     const bActive = pool > 0 ? activeStake / pool * 100 : 0;
     const bActiveRedeem = redeemable > 0 ? activeStake / redeemable * 100 : Infinity;
+    const bPayout = pool > 0 ? activePayout / pool * 100 : 0;
     const pc = v => isFinite(v) ? v.toFixed(2) + "%" : "∞";
-    return { pool: pool, trigger: trigger, redeemable: redeemable, totalStake: totalStake, activeStake: activeStake,
-        bTotal: bTotal, bRedeem: bRedeem, bActive: bActive, bActiveRedeem: bActiveRedeem,
-        txtTotal: pc(bTotal), txtRedeem: pc(bRedeem), txtActive: pc(bActive), txtActiveRedeem: pc(bActiveRedeem),
+    return { pool: pool, trigger: trigger, sellOut: sellOut, redeemable: redeemable, totalStake: totalStake, activeStake: activeStake, activePayout: activePayout,
+        bTotal: bTotal, bRedeem: bRedeem, bActive: bActive, bActiveRedeem: bActiveRedeem, bPayout: bPayout,
+        txtTotal: pc(bTotal), txtRedeem: pc(bRedeem), txtActive: pc(bActive), txtActiveRedeem: pc(bActiveRedeem), txtPayout: pc(bPayout),
         fused: f.state === "fused" };
 }
 
@@ -3084,6 +3122,11 @@ function renderHomeKpis() {
           cls: (bd.bActive >= 300 || bd.fused) ? "danger" : "hl",
           w: Math.min(100, bd.bActive / 5),
           l: "🫧 泡沫率" + (bd.fused ? " · ⚠️ 熔断区" : "") },
+        { v: bd.pool > 0 ? bd.txtPayout : "-",
+          c: (bd.bPayout >= 300) ? "#ff6b6b" : "#ffb84d",
+          cls: (bd.bPayout >= 300) ? "danger" : "hl",
+          w: Math.min(100, bd.bPayout / 5),
+          l: "💥 本息泡沫率 · 活跃质押本息÷底池" },
         { v: day.hasDue ? day.rate.toFixed(2) + "%" : "-",
           c: "#ffb84d", cls: "hl", w: day.hasDue ? Math.min(100, day.rate) : 0,
           l: "🔁 当日复投率 · 已复投 " + fmt(day.reAmt) + " / 已赎回 " + fmt(day.unstakedAmt) },
@@ -3207,28 +3250,29 @@ function renderWhitelistPage() {
 function renderStats() {
     const t = calcTotals();
     const g = GLOBAL || {};
-    const f7 = futureExpiry(7), f30 = futureExpiry(30);
+    const f7 = futurePayout(7, true), f15 = futurePayout(15, true);
     const fc30 = fcPayout(30);
     const lpf = lpFuseData();
     const bd = bubbleData();
     const day = dailyRatesFromOrders(displayDayWindow());
     const activePct = v => '<span style="font-size:13px;opacity:.7;"> (' + v.toFixed(1) + "%)</span>";
     const cards = [
-        { v: t.addrs, l: "地址数（清单内）" },
-        { v: t.orders, l: "订单总数" },
+        { v: fmt(t.addrs) + " / " + fmt(t.activeAddrs), l: "地址数（历史 / 活跃）" },
+        { v: fmt(t.orders) + " / " + fmt(t.activeOrders), l: "订单数（历史 / 活跃）" },
         { v: fmt(t.total), l: "累计质押本金 (USDT) · 含已解押", c: "#aaa" },
         { v: fmt(t.active), l: "当前在押本金 (USDT) · 存量", c: "#4a90e2" },
         { v: fmt(t.a15) + activePct(t.activeShare15), l: "15 天周期 · 在押本金", c: "#4a90e2" },
         { v: fmt(t.a30) + activePct(t.activeShare30), l: "30 天周期 · 在押本金", c: "#b197fc" },
         { v: fmt(t.matured), l: "⚠️ 已到期未解押（" + t.maturedCnt + " 单）", c: "#ff6b6b", cls: "danger" },
         { v: fmt(t.today), l: "今日到期（" + t.todayCnt + " 单）", c: "#ff9800" },
-        { v: fmt(f7.amt), l: "📅 未来7天内到期本金 · " + f7.cnt + " 单（未到期，不含逾期）", c: "#ffb84d", cls: "hl" },
-        { v: fmt(f30.amt), l: "📅 未来30天内到期本金 · " + f30.cnt + " 单（未到期，不含逾期）", c: "#ffb84d", cls: "hl" },
-        { v: fmt(fc30.total), l: "📅 未来30天到期本息 · " + fc30.cnt + " 单（含利润 + 含逾期）", c: "#ffb84d", cls: "hl" },
+        { v: fmt(f7.amtWithOverdue), l: "📅 未来7天内到期本金 · 含逾期（" + f7.cntWithOverdue + " 单）", c: "#ffb84d", cls: "hl" },
+        { v: fmt(f7.totalWithOverdue), l: "📅 未来7天内到期本息 · 含逾期（" + f7.cntWithOverdue + " 单）", c: "#ffb84d", cls: "hl" },
+        { v: fmt(f15.amtWithOverdue), l: "📅 未来15天内到期本金 · 含逾期（" + f15.cntWithOverdue + " 单）", c: "#ffb84d", cls: "hl" },
+        { v: fmt(f15.totalWithOverdue), l: "📅 未来15天内到期本息 · 含逾期（" + f15.cntWithOverdue + " 单）", c: "#ffb84d", cls: "hl" },
         { v: fmt(fc30.pay), l: "💰 按 " + (fcRatio() * 100).toFixed(0) + "% 兑付需支付（未来30天）", c: "#ff6b6b", cls: "danger" },
         { v: fmt(t.last24), l: "近 24h 新增质押（" + t.last24Cnt + " 单）", c: "#51cf66" },
         { v: g.lpUsdt != null ? fmt(g.lpUsdt) : "-", l: "LP 池 USDT 储备（底池金额）", c: "#00bcd4" },
-        { v: fmt(bd.redeemable), l: "💧 可兑换金额 = 底池 − 熔断线 (USDT)", c: "#26c6da" },
+        { v: fmt(bd.redeemable), l: "💧 可兑换金额 = 底池 − 熔断线 − 同时全部卖出实得 (USDT)" + (bd.sellOut > 0 ? " · 卖出实得 " + fmt(bd.sellOut, 2) : ""), c: "#26c6da" },
         { v: bd.txtTotal, l: "🫧 泡沫率 = 累计质押(含已解押) " + fmt(bd.totalStake) + " ÷ 底池 · 在押口径 " + bd.txtActive, c: "#ffb84d", cls: "hl" },
         { v: bd.txtRedeem, l: "🫧 可兑换泡沫率 = 累计质押 ÷ 可兑换金额（扣熔断）· 在押口径 " + bd.txtActiveRedeem, c: "#ff6b6b", cls: "danger" },
         { v: lpf.high > 0 ? fmt(lpf.high) : "-", l: "🛡 LP 历史最高值 · 熔断线 " + (lpf.trigger > 0 ? fmt(lpf.trigger) : "-"), c: "#ffb84d", cls: "hl" },
@@ -4077,10 +4121,29 @@ function granVal() {
     const v = (($("restakeGran") || {}).value) || "day";
     return GRAN_CFG[v] ? v : "day";
 }
+// 时间口径：北京时间日切点，默认 8:00，可切换 0:00
+let DAY_ANCHOR_HOUR = 8;
+try {
+    const _ah = parseInt(localStorage.getItem("ang_day_anchor"), 10);
+    if (_ah === 0 || _ah === 8) DAY_ANCHOR_HOUR = _ah;
+} catch (e) {}
+function onDayAnchorChange() {
+    const v = parseInt((($("dayAnchor") || {}).value) || "8", 10);
+    DAY_ANCHOR_HOUR = (v === 0 ? 0 : 8);
+    try { localStorage.setItem("ang_day_anchor", String(DAY_ANCHOR_HOUR)); } catch (e) {}
+    SELECTED_DAY = null;
+    renderAll(false);
+}
+function bjDayStartTs(ts) {
+    const s = ts + 8 * 3600;
+    let start = Math.floor(s / 86400) * 86400 + DAY_ANCHOR_HOUR * 3600;
+    if (s < start) start -= 86400;
+    return start - 8 * 3600;
+}
 function bucketStartTs(ts, gran) {
     const d = new Date(ts * 1000);
     d.setSeconds(0, 0);
-    if (gran === "day") { d.setHours(0, 0, 0, 0); }
+    if (gran === "day") return bjDayStartTs(ts);
     else {
         const h = GRAN_CFG[gran].hours;
         d.setMinutes(0, 0, 0);
@@ -4101,7 +4164,11 @@ function bucketLabel(ts, gran, long) {
     const emd = pad(e.getMonth() + 1) + "-" + pad(e.getDate());
     const ymd = d.getFullYear() + "-" + md;
     const hm = x => pad(x.getHours()) + ":" + pad(x.getMinutes());
-    if (gran === "day") return long ? ymd : md;
+    if (gran === "day") {
+        const bj = new Date((ts + 8 * 3600) * 1000);
+        const bmd = pad(bj.getUTCMonth() + 1) + "-" + pad(bj.getUTCDate());
+        return long ? bj.getUTCFullYear() + "-" + bmd : bmd;
+    }
     if (!long) return md + " " + hm(d);
     return ymd + " " + hm(d) + "–" + (emd !== md ? emd + " " : "") + hm(e);
 }
@@ -5026,7 +5093,7 @@ function redeemDateStr(o) { return formatDate(new Date(maturityOf(o) * 1000)); }
 function redeemProfitRate(o) {
     const el = $(o.periodDays === 15 ? "rate15" : "rate30");
     const v = el ? parseFloat(el.value) : NaN;
-    return isFinite(v) ? v : (o.periodDays === 15 ? 22.5 : 30);
+    return isFinite(v) ? v : (o.periodDays === 15 ? 22.5 : 60);
 }
 function redeemProfit(o) {
     const chain = Number(o.profitUSDT || 0);
@@ -5269,6 +5336,7 @@ window.addEventListener("load", function () {
         const saved = localStorage.getItem("ang_addr_list");
         if (saved) $("addrInput").value = saved;
     } catch (e) {}
+    try { if ($("dayAnchor")) $("dayAnchor").value = String(DAY_ANCHOR_HOUR); } catch (e) {}
     try {
         const cfg = JSON.parse(localStorage.getItem("ang_autofetch_cfg") || "{}");
         if (cfg.fromBlock) $("fromBlock").value = cfg.fromBlock;
