@@ -3124,7 +3124,7 @@ function renderWhitelistPage() {
     const cards = [
         { v: fmt(w.price, 4), l: "💰 当前币价 (USDT/ANG)", c: "#00bcd4" },
         { v: fmt(t.balance, 2) + " ANG", l: "🪙 白名单当前持仓", c: "#9ad" },
-        { v: fmt(t.cost, 2), l: "🧾 累计买入成本 (USDT)", c: "#ffb84d" },
+        { v: fmt(t.cost, 2), l: "🧾 累计买入成本 (USDT)" + (w._noCost ? " · 待链上索引" : ""), c: "#ffb84d" },
         { v: fmt(t.spot, 2), l: "📈 按现价估值 (USDT) · 浮盈 " + (t.pnl >= 0 ? "+" : "") + fmt(t.pnl, 2) +
             " (" + (t.pnlPct >= 0 ? "+" : "") + fmt(t.pnlPct, 2) + "%)", c: t.pnl >= 0 ? "#51cf66" : "#ff6b6b",
           cls: t.pnl >= 0 ? "hl" : "danger" },
@@ -3163,7 +3163,7 @@ function renderWhitelistPage() {
         const timeTxt = bought
             ? (r.firstTs === r.lastTs ? formatTimestamp(r.firstTs)
                 : formatTimestamp(r.firstTs) + "<br><span class='muted'>~ " + formatTimestamp(r.lastTs) + "</span>")
-            : "未买入";
+            : (w._noCost ? "待索引" : "未买入");
         return "<tr>" +
             '<td data-label="#">' + (i + 1) + "</td>" +
             '<td data-label="地址"><span class="address-text" title="' + r.addr + '">' + shortAddr(r.addr) + "</span></td>" +
@@ -5315,8 +5315,14 @@ window.ANG_DASH = {
         'https://bsc-dataseed1.defibit.io',
         'https://rpc.ankr.com/bsc'
     ],
-    WL_ADDRESSES: [],           // 可选：直接指定要监控的白名单地址；留空则读 /api/admin
-    WL_VIA_ADMIN: true
+    WL_ADDRESSES: [
+        '0xb2b673186a593c2511d795d22ec98ffca245f1a5',
+        '0x9cdac5c8cc565898d6315997f9485941221cf735',
+        '0x8756f3692a7edd7983cae4ab025c58a8b33fdec4',
+        '0x5e5d2d6d94277585ed604cc3b6cdc3d0d9341842',
+        '0xe9ca358a2e4bd54e1b74cadcb3932a655fca8749'
+    ],                          // 原站固定的 5 个白名单监控地址
+    WL_VIA_ADMIN: false
 };
 
 (function () {
@@ -5354,12 +5360,21 @@ window.ANG_DASH = {
         var isActive = (r.isActive != null) ? !!r.isActive : (['active', 'matured'].indexOf(st) >= 0);
         var unstaked = (r.unstaked != null) ? !!r.unstaked : !isActive;
         var now = Math.floor(Date.now() / 1000);
+        var amount = num(r.amount);
+        var profit = num(r.profit);
+        // 现在赎回可得：优先用数据库/链上快照字段；缺失时按规则回退
+        // 逾期超过 48 小时不再计收益，只退本金
+        var payoutField = (r.currentUserPrincipalPayout != null) ? num(r.currentUserPrincipalPayout) : null;
+        var overdueSec = now - maturityTs;
+        var userPayout = (payoutField != null)
+            ? payoutField
+            : (unstaked ? amount + profit : amount + (overdueSec > 48 * 3600 ? 0 : profit));
         return {
             wallet: String(r.wallet || r.address || '').toLowerCase(),
             remark: r.remark || r.note || '',
             orderId: String(r.orderId != null ? r.orderId : (r.id != null ? r.id : i)),
             index: num(r.index),
-            amount: num(r.amount),
+            amount: amount,
             periodDays: periodDays,
             stakeTs: stakeTs,
             maturityTs: maturityTs,
@@ -5369,12 +5384,12 @@ window.ANG_DASH = {
             restaked: st === 'restaked' || !!r.restaked || !!r.isRestaked,
             profitClaimed: st === 'redeemed' || st === 'restaked' || !!r.isRedeemed || !!r.profitClaimed,
             profitExpired: false,
-            protectionEligible: false,
+            protectionEligible: !!r.protectionEligible,
             unstakeTs: num(r.unstakeTs || r.unstakeTime || r.redeemedAt),
-            profitUSDT: num(r.profitUSDT != null ? r.profitUSDT : r.profit),
-            userPayout: num(r.userPayout != null ? r.userPayout : r.amountWithProfit),
-            canUnstake: st === 'matured' || !!r.canUnstake,
-            restakeExpired: false,
+            profitUSDT: num(r.profitUSDT != null ? r.profitUSDT : profit),
+            userPayout: userPayout,
+            canUnstake: (r.canUnstake != null) ? !!r.canUnstake : (isActive && now >= maturityTs),
+            restakeExpired: !!r.restakeExpired,
             isExpired: st === 'expired' || (!unstaked && now >= maturityTs)
         };
     }
@@ -5607,7 +5622,7 @@ window.ANG_DASH = {
         if (typeof renderWhitelistPage === "function") renderWhitelistPage();
         if (wl && wl._noCost) {
             var tip = document.getElementById('wlTip');
-            if (tip) tip.innerHTML += "<br>⚠️ 买入成本/浮盈需要链上历史索引（Transfer 日志）。当前仅展示链上实时持仓、估值与卖出测算；如需成本价，请在 GitHub 采集脚本中生成 whitelist 字段随接口返回。";
+            if (tip) tip.innerHTML += "<br>⚠️ 白名单地址取自原站固定 5 个，持仓/估值来自链上实时数据。买入成本与浮盈需要链上历史索引（Transfer 日志），当前显示为待索引；如需成本价，请在 GitHub 采集脚本中生成 whitelist 字段随接口返回。";
         }
 
         var ts = d.generatedAt || Math.floor(Date.now() / 1000);
