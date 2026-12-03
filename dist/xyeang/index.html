@@ -3149,10 +3149,10 @@ function renderWhitelistPage() {
         "（在押口径 " + fmt(a.activeFoamBefore, 2) + "% → " + (a.activeFoamAfter == null ? "∞" : fmt(a.activeFoamAfter, 2) + "%") + "）" +
         (trig > 0 ? "<br>熔断线 <b>" + fmt(trig, 2) + "</b> USDT"  +
             (dist != null ? "，卖出后" + (dist >= 0 ? "距离熔断线还有 " : "已跌破熔断线 ") + fmt(Math.abs(dist), 2) + " USDT" : "") : "") +
-        "<br>💧 卖出测算（5 地址一次性同时卖出，白名单免手续费）：现价估值 <b>" + fmt(t.spot, 2) + "</b> → 实得 <b style='color:#26c6da'>" + fmt(t.ammOut, 2) +
+        "<br>💧 卖出测算（" + w.rows.length + " 地址一次性同时卖出，白名单免手续费）：现价估值 <b>" + fmt(t.spot, 2) + "</b> → 实得 <b style='color:#26c6da'>" + fmt(t.ammOut, 2) +
         "</b> USDT，平均卖出价 <b>" + fmt(t.avgSellPrice, 4) + "</b>（现价 " + fmt(w.price, 4) + "，价格冲击滑点 <b style='color:#ff6b6b'>" +
         (t.slippagePct >= 0 ? "+" : "") + fmt(t.slippagePct, 2) + "%</b>，已免手续费）；" +
-        "若 5 个地址错峰单独卖出、各自享受完整底池，合计可得 <b>" + fmt(t.sumAlone, 2) + "</b>（比同时砸多出 " +
+        "若 " + w.rows.length + " 个地址错峰单独卖出、各自享受完整底池，合计可得 <b>" + fmt(t.sumAlone, 2) + "</b>（比同时砸多出 " +
         fmt(t.sumAlone - t.ammOut, 2) + " USDT，价格冲击更小）。" +
         "卖出兑现盈亏 <b style='color:" + (t.realizedPnl >= 0 ? "#51cf66" : "#ff6b6b") + "'>" +
         (t.realizedPnl >= 0 ? "+" : "") + fmt(t.realizedPnl, 2) + " (" + (t.realizedPnlPct >= 0 ? "+" : "") + fmt(t.realizedPnlPct, 2) + "%)</b>。";
@@ -3184,7 +3184,7 @@ function renderWhitelistPage() {
     const tpCls = t.pnl > 0 ? "check-ok" : (t.pnl < 0 ? "check-bad" : "muted");
     const totalRow = '<tr class="wl-total-row">' +
         '<td data-label="#"><b>合计</b></td>' +
-        '<td data-label="地址">5 个地址</td>' +
+        '<td data-label="地址">' + w.rows.length + " 个地址</td>" +
         '<td data-label="买入次数"><b>' + sumBuys + '</b></td>' +
         '<td data-label="买入时间">—</td>' +
         '<td data-label="累计花费"><b>' + fmt(t.cost, 2) + '</b></td>' +
@@ -3199,7 +3199,7 @@ function renderWhitelistPage() {
     body.innerHTML = rowsHtml + totalRow;
 
     if (tip) tip.innerHTML = "口径：成本价 = 同一笔交易中该地址付出的 USDT ÷ 收到的 ANG；现价估值 = 当前底池 USDT ÷ ANG 储备 × 持仓（无滑点账面值）；" +
-        "「按池卖出可得」按恒定乘积 AMM 估算" + (w.sellFeePct > 0 ? "并扣 " + fmt(w.sellFeePct, 2) + "% 手续费" : "（白名单免手续费）") + "，为该地址单独卖出时所得；合计行此列为 5 地址错峰单独卖出的合计。" +
+        "「按池卖出可得」按恒定乘积 AMM 估算" + (w.sellFeePct > 0 ? "并扣 " + fmt(w.sellFeePct, 2) + "% 手续费" : "（白名单免手续费）") + "，为该地址单独卖出时所得；合计行此列为 " + w.rows.length + " 地址错峰单独卖出的合计。" +
         "上方 KPI「同时全部卖出实得」为把全部持仓一次性砸进池子的保守值；白名单虽免手续费，但仍会产生价格冲击滑点（AMM 恒定乘积，卖得越多价格越低，见平均卖出价卡片），这是无法按现价全额卖出的原因。" +
         "买入记录共 " + (w.buyRecords || 0) + " 条，扫描至区块 #" + (w.lastBlock || "-") + "。";
 }
@@ -5305,8 +5305,18 @@ window.ANG_DASH = {
     API_BASE: '/api',            // ← 你的 Cloudflare API 前缀；跨域时填完整地址并在服务端开 CORS
     PROJECT_ID: 'ang',
     DATA_URL: '',               // 可选：直接指定完整数据地址（优先级最高）
-    PASSWORD_KEY: 'ang_access_password',
-    ADDRESS_KEY: 'ang_access_address'
+    ADMIN_TOKEN: 'ang-admin-2025-xK9mN2pQ7vL4bR8jH3fT6yW1sA5cD0eZ',
+    STAKING_CONTRACT: '0x220Cc4A150df778599f39c3De3825FfB3170908B',
+    ANG_TOKEN: '0x87ca5fb0656a51a183e238d66fdec33ad64c2095',
+    RPC_NODES: [
+        'https://bsc-rpc.publicnode.com',
+        'https://bsc-dataseed.bnbchain.org',
+        'https://bsc-dataseed1.binance.org',
+        'https://bsc-dataseed1.defibit.io',
+        'https://rpc.ankr.com/bsc'
+    ],
+    WL_ADDRESSES: [],           // 可选：直接指定要监控的白名单地址；留空则读 /api/admin
+    WL_VIA_ADMIN: true
 };
 
 (function () {
@@ -5327,20 +5337,9 @@ window.ANG_DASH = {
         var base = String(CFG.API_BASE || '/api').replace(/\/$/, '');
         return base + '/?projectId=' + encodeURIComponent(CFG.PROJECT_ID);
     }
-    function getStored(key) {
-        try {
-            var qs = new URLSearchParams(location.search);
-            var q = key === CFG.PASSWORD_KEY ? qs.get('pwd') : (key === CFG.ADDRESS_KEY ? qs.get('addr') : '');
-            if (q) return q;
-        } catch (e) {}
-        try { return sessionStorage.getItem(key) || localStorage.getItem(key) || ''; } catch (e) { return ''; }
-    }
     function headers() {
         var h = {};
-        var pwd = getStored(CFG.PASSWORD_KEY);
-        var addr = getStored(CFG.ADDRESS_KEY);
-        if (pwd) h['X-Access-Password'] = pwd;
-        if (addr) h['X-Access-Address'] = addr;
+        if (CFG.ADMIN_TOKEN) h['X-Admin-Token'] = CFG.ADMIN_TOKEN;
         return h;
     }
 
@@ -5352,7 +5351,8 @@ window.ANG_DASH = {
         var stakeTs = num(r.stakeTs || r.stakeTime);
         var maturityTs = num(r.maturityTs || r.unlockTime) || (stakeTs + periodDays * 86400);
         var st = String(r.status || '');
-        var unstaked = ['redeemed', 'restaked', 'settled'].indexOf(st) >= 0 || !!r.unstaked;
+        var isActive = (r.isActive != null) ? !!r.isActive : (['active', 'matured'].indexOf(st) >= 0);
+        var unstaked = (r.unstaked != null) ? !!r.unstaked : !isActive;
         var now = Math.floor(Date.now() / 1000);
         return {
             wallet: String(r.wallet || r.address || '').toLowerCase(),
@@ -5366,14 +5366,14 @@ window.ANG_DASH = {
             stakeTime: r.stakeTimeText || fmtTs(stakeTs),
             expiryTime: r.expiryTime || fmtTs(maturityTs),
             unstaked: unstaked,
-            restaked: st === 'restaked' || !!r.restaked,
-            profitClaimed: st === 'redeemed' || st === 'restaked' || !!r.profitClaimed,
+            restaked: st === 'restaked' || !!r.restaked || !!r.isRestaked,
+            profitClaimed: st === 'redeemed' || st === 'restaked' || !!r.isRedeemed || !!r.profitClaimed,
             profitExpired: false,
             protectionEligible: false,
             unstakeTs: num(r.unstakeTs || r.unstakeTime || r.redeemedAt),
             profitUSDT: num(r.profitUSDT != null ? r.profitUSDT : r.profit),
             userPayout: num(r.userPayout != null ? r.userPayout : r.amountWithProfit),
-            canUnstake: st === 'matured',
+            canUnstake: st === 'matured' || !!r.canUnstake,
             restakeExpired: false,
             isExpired: st === 'expired' || (!unstaked && now >= maturityTs)
         };
@@ -5403,6 +5403,120 @@ window.ANG_DASH = {
             GLOBAL.budget = { unpaid: num(s.unpaid), paid: num(s.paid), buffer: num(s.buffer), lpUsdt: lp, minTarget: num(s.minTarget) };
         }
         GLOBAL.lastUpdate = fmtTs(Math.floor(Date.now() / 1000));
+    }
+
+    // ---------- 链上只读查询：LP 底池 / 白名单持仓 ----------
+    var _chain = null;
+    var ANG_ABI = [
+        { name: 'lpUsdtReserve', type: 'function', stateMutability: 'view', inputs: [], outputs: [{ name: '', type: 'uint256' }] },
+        { name: 'lpAngReserve', type: 'function', stateMutability: 'view', inputs: [], outputs: [{ name: '', type: 'uint256' }] },
+        { name: 'balanceOf', type: 'function', stateMutability: 'view', inputs: [{ name: '', type: 'address' }], outputs: [{ name: '', type: 'uint256' }] }
+    ];
+    var STAKING_ABI = [
+        { name: 'historicalHighReserve', type: 'function', stateMutability: 'view', inputs: [], outputs: [{ name: '', type: 'uint256' }] },
+        { name: 'ANG', type: 'function', stateMutability: 'view', inputs: [], outputs: [{ name: '', type: 'address' }] }
+    ];
+    function getChain() {
+        if (_chain) return _chain;
+        if (typeof Web3 === 'undefined') return null;
+        for (var i = 0; i < CFG.RPC_NODES.length; i++) {
+            try { _chain = new Web3(new Web3.providers.HttpProvider(CFG.RPC_NODES[i], { timeout: 15000 })); return _chain; } catch (e) {}
+        }
+        return null;
+    }
+    function wei2n(v) { return Number(v) / 1e18; }
+
+    async function chainPool() {
+        var w3 = getChain();
+        if (!w3) return null;
+        try {
+            var angAddr = CFG.ANG_TOKEN;
+            if (!angAddr) {
+                var st0 = new w3.eth.Contract(STAKING_ABI, CFG.STAKING_CONTRACT);
+                angAddr = await st0.methods.ANG().call();
+            }
+            var ang = new w3.eth.Contract(ANG_ABI, angAddr);
+            var arr = await Promise.all([ang.methods.lpUsdtReserve().call(), ang.methods.lpAngReserve().call()]);
+            var res = { lpUsdt: wei2n(arr[0]), lpAng: wei2n(arr[1]), angAddr: angAddr };
+            try {
+                var st = new w3.eth.Contract(STAKING_ABI, CFG.STAKING_CONTRACT);
+                var high = wei2n(await st.methods.historicalHighReserve().call());
+                if (high > 0) { res.high = high; res.trigger = high * 0.4; }
+            } catch (e) {}
+            return res;
+        } catch (e) { console.warn('[chain] 读取底池失败', e); return null; }
+    }
+
+    async function chainBalances(addresses) {
+        var w3 = getChain();
+        var out = {};
+        if (!w3 || !addresses.length) return out;
+        var ang = new w3.eth.Contract(ANG_ABI, CFG.ANG_TOKEN);
+        await Promise.all(addresses.map(async function (a) {
+            try { out[a] = wei2n(await ang.methods.balanceOf(a).call()); } catch (e) { out[a] = 0; }
+        }));
+        return out;
+    }
+
+    async function fetchAdminWhitelist() {
+        try {
+            var r = await fetch(String(CFG.API_BASE).replace(/\/$/, '') + '/admin', {
+                method: 'POST',
+                headers: Object.assign({ 'Content-Type': 'application/json' }, headers()),
+                body: JSON.stringify({ action: 'listWhitelist' })
+            });
+            var j = await r.json();
+            if (!j || !j.success || !Array.isArray(j.items)) return [];
+            return j.items.filter(function (x) { return x && x.isActive !== false; })
+                .map(function (x) { return String(x.address).toLowerCase(); });
+        } catch (e) { return []; }
+    }
+
+    function ammOut(poolUsdt, poolAng, angIn) {
+        if (poolAng <= 0 || angIn <= 0) return 0;
+        return poolUsdt * angIn / (poolAng + angIn);
+    }
+
+    // 用链上持仓 + 底池价，构建白名单页需要的数据（买入成本需历史索引，这里置 0）
+    async function buildWhitelistFromChain(pool) {
+        if (!pool || !(pool.lpAng > 0)) return null;
+        var addrs = (CFG.WL_ADDRESSES && CFG.WL_ADDRESSES.length)
+            ? CFG.WL_ADDRESSES.map(function (a) { return String(a).toLowerCase(); })
+            : (CFG.WL_VIA_ADMIN ? await fetchAdminWhitelist() : []);
+        addrs = addrs.filter(function (a, i) { return /^0x[0-9a-f]{40}$/.test(a) && addrs.indexOf(a) === i; });
+        if (!addrs.length) return null;
+        var bal = await chainBalances(addrs);
+        var price = pool.lpUsdt / pool.lpAng;
+        var rows = addrs.map(function (a) {
+            var b = bal[a] || 0;
+            return { addr: a, buys: 0, firstTs: 0, lastTs: 0, cost: 0, ang: 0, avgCost: 0,
+                balance: b, spot: b * price, ammOut: ammOut(pool.lpUsdt, pool.lpAng, b), pnl: 0, pnlPct: 0 };
+        });
+        var totalBal = rows.reduce(function (s, r) { return s + r.balance; }, 0);
+        var totalSpot = rows.reduce(function (s, r) { return s + r.spot; }, 0);
+        var sumAlone = rows.reduce(function (s, r) { return s + r.ammOut; }, 0);
+        var allOut = ammOut(pool.lpUsdt, pool.lpAng, totalBal);
+        var remainUsdt = pool.lpUsdt - allOut, remainAng = pool.lpAng + totalBal;
+        var avgSell = totalBal > 0 ? allOut / totalBal : 0;
+        var t = calcTotals(), activeStake = t.active || 0;
+        return {
+            price: price, lpUsdt: pool.lpUsdt, lpAng: pool.lpAng,
+            trigger: pool.trigger || 0, totalStake: t.total || 0, activeStake: activeStake,
+            sellFeePct: 0, buyRecords: 0, lastBlock: 0,
+            generatedAt: Math.floor(Date.now() / 1000),
+            rows: rows,
+            totals: { balance: totalBal, cost: 0, ang: 0, avgCost: 0, spot: totalSpot, pnl: 0, pnlPct: 0,
+                ammOut: allOut, sumAlone: sumAlone, avgSellPrice: avgSell,
+                slippagePct: price > 0 ? (avgSell / price - 1) * 100 : 0,
+                priceImpactPct: price > 0 ? (avgSell / price - 1) * 100 : 0,
+                realizedPnl: 0, realizedPnlPct: 0 },
+            after: { remainUsdt: remainUsdt, remainAng: remainAng,
+                foamBefore: pool.lpUsdt > 0 ? activeStake / pool.lpUsdt * 100 : 0,
+                foamAfter: remainUsdt > 0 ? activeStake / remainUsdt * 100 : null,
+                activeFoamBefore: pool.lpUsdt > 0 ? activeStake / pool.lpUsdt * 100 : 0,
+                activeFoamAfter: remainUsdt > 0 ? activeStake / remainUsdt * 100 : null },
+            _noCost: true
+        };
     }
 
     function normalize(payload) {
@@ -5438,7 +5552,12 @@ window.ANG_DASH = {
                 var r = await fetch(urls[i] + (urls[i].indexOf('?') >= 0 ? '&' : '?') + '_=' + Date.now(),
                     { cache: 'no-store', headers: headers() });
                 lastStatus = r.status;
-                if (!r.ok) { lastErr = new Error('HTTP ' + r.status + ' · ' + urls[i]); continue; }
+                if (!r.ok) {
+                    var t = '';
+                    try { t = (await r.text()).slice(0, 160); } catch (e) {}
+                    lastErr = new Error('HTTP ' + r.status + (t ? ' · ' + t : '') + ' · ' + urls[i]);
+                    continue;
+                }
                 payload = await r.json();
                 break;
             } catch (e) { lastErr = e; }
@@ -5449,16 +5568,8 @@ window.ANG_DASH = {
     async function loadServerData() {
         setStatus("⏳ 正在从数据库加载最新数据…");
         var out = await fetchData();
-        // 接口要求鉴权时，提示一次访问密码（与现有展示端同一套 header）
-        if (out.payload == null && (out.status === 401 || out.status === 403) && !getStored(CFG.PASSWORD_KEY)) {
-            var pwd = window.prompt('请输入访问密码（与现有展示端一致）');
-            if (pwd) {
-                try { localStorage.setItem(CFG.PASSWORD_KEY, pwd); } catch (e) {}
-                out = await fetchData();
-            }
-        }
         if (out.payload == null) {
-            setStatus("⚠️ 读取数据库失败：" + ((out.err && out.err.message) || out.err) + "（可点「刷新数据」重试）");
+            setStatus("⚠️ 读取数据库失败：" + ((out.err && out.err.message) || out.err) + "（检查 X-Admin-Token / CORS 后点「刷新数据」重试）");
             return false;
         }
         var d = normalize(out.payload);
@@ -5472,14 +5583,36 @@ window.ANG_DASH = {
         Object.keys(d.remarks || {}).forEach(function (k) { ADDR_MAP.set(String(k).toLowerCase(), d.remarks[k]); });
         ALL_ORDERS.forEach(function (o) { if (o.remark && !ADDR_MAP.get(o.wallet)) ADDR_MAP.set(o.wallet, o.remark); });
         ALL_ORDERS.forEach(function (o) { o.remark = remarkOf(o.wallet); });
-        window.WL_DATA = d.whitelist || window.WL_DATA || null;
 
         applyGlobal(d.stats);
+
+        setStatus("⛓️ 正在读取链上底池 / 白名单…");
+        var pool = null;
+        try { pool = await chainPool(); } catch (e) {}
+        if (pool) {
+            GLOBAL.lpUsdt = pool.lpUsdt;
+            GLOBAL.lpAng = pool.lpAng;
+            if (pool.high) {
+                GLOBAL.historicalHighReserve = pool.high;
+                GLOBAL.prot = Object.assign(GLOBAL.prot || {}, {
+                    highReserve: pool.high, currentReserve: pool.lpUsdt, triggerReserve: pool.trigger
+                });
+            }
+        }
+        var wl = d.whitelist || null;
+        if (!wl) { try { wl = await buildWhitelistFromChain(pool); } catch (e) { console.warn('[wl]', e); } }
+        window.WL_DATA = wl || null;
+
         renderAll(true);
         if (typeof renderWhitelistPage === "function") renderWhitelistPage();
+        if (wl && wl._noCost) {
+            var tip = document.getElementById('wlTip');
+            if (tip) tip.innerHTML += "<br>⚠️ 买入成本/浮盈需要链上历史索引（Transfer 日志）。当前仅展示链上实时持仓、估值与卖出测算；如需成本价，请在 GitHub 采集脚本中生成 whitelist 字段随接口返回。";
+        }
 
         var ts = d.generatedAt || Math.floor(Date.now() / 1000);
-        setStatus("✅ <b>" + fmtTs(ts) + "</b> · 地址 " + WALLETS.length + " · 订单 " + ALL_ORDERS.length + " 单");
+        setStatus("✅ <b>" + fmtTs(ts) + "</b> · 地址 " + WALLETS.length + " · 订单 " + ALL_ORDERS.length + " 单" +
+            (wl && wl.rows ? " · 白名单 " + wl.rows.length : ""));
         return true;
     }
 
