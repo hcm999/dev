@@ -3094,16 +3094,16 @@ function renderHomeKpis() {
     const t = calcTotals(), g = GLOBAL || {};
     const bd = bubbleData();
     const lpf = lpFuseData();
-    let f10 = { amt: 0, cnt: 0 }, f15 = { amt: 0, cnt: 0 }, f30 = { amt: 0, cnt: 0 };
-    try { f10 = futureExpiry(10); f15 = futureExpiry(15); f30 = futureExpiry(30); } catch (e) {}
+    let f10 = { amtWithOverdue: 0, cntWithOverdue: 0 }, f15 = { amtWithOverdue: 0, cntWithOverdue: 0 }, f30 = { amtWithOverdue: 0, cntWithOverdue: 0 };
+    try { f10 = futurePayout(10, true); f15 = futurePayout(15, true); f30 = futurePayout(30, true); } catch (e) {}
     let day = { rate: 0, upRate: 0, label: "—", unstakedAmt: 0, hasDue: false };
     try { day = dailyRatesFromOrders(displayDayWindow()); } catch (e) {}
     let wt = { newCnt: 0, newAmt: 0, leftCnt: 0, leftAmt: 0 };
     try { wt = walletFlow(30).today; } catch (e) {}
 
-    // 三档到期本金相对底池的"吃水线"：决定卡片配色
+    // 三档到期本金（含逾期）相对底池的"吃水线"：决定卡片配色
     const cover = a => bd.pool > 0 ? a / bd.pool * 100 : 0;
-    const c10 = cover(f10.amt), c15 = cover(f15.amt), c30 = cover(f30.amt);
+    const c10 = cover(f10.amtWithOverdue), c15 = cover(f15.amtWithOverdue), c30 = cover(f30.amtWithOverdue);
     const dueCls  = c => (c >= 100 ? "danger" : (c >= 60 ? "hl" : ""));
     const dueColor = c => (c >= 100 ? "#ff6b6b" : (c >= 60 ? "#ffb84d" : "#ffd8a8"));
 
@@ -3111,12 +3111,12 @@ function renderHomeKpis() {
         { v: bd.pool > 0 ? fmt(bd.pool) : "-", c: "#00bcd4", cls: "hl",
           w: lpf.high > 0 ? bd.pool / lpf.high * 100 : 0,
           l: "💧 LP 底池" + (lpf.high > 0 ? " · 高位 " + (bd.pool / lpf.high * 100).toFixed(0) + "%" : "") },
-        { v: fmt(f10.amt), c: dueColor(c10), cls: dueCls(c10), w: c10,
-          l: "📅 10 天到期 · " + f10.cnt + " 单 · 底池 " + c10.toFixed(0) + "%" },
-        { v: fmt(f15.amt), c: dueColor(c15), cls: dueCls(c15), w: c15,
-          l: "📅 15 天到期 · " + f15.cnt + " 单 · 底池 " + c15.toFixed(0) + "%" },
-        { v: fmt(f30.amt), c: dueColor(c30), cls: dueCls(c30), w: c30,
-          l: "📅 30 天到期 · " + f30.cnt + " 单 · 底池 " + c30.toFixed(0) + "%" },
+        { v: fmt(f10.amtWithOverdue), c: dueColor(c10), cls: dueCls(c10), w: c10,
+          l: "📅 10 天内到期本金 · 含逾期 · " + f10.cntWithOverdue + " 单 · 底池 " + c10.toFixed(0) + "%" },
+        { v: fmt(f15.amtWithOverdue), c: dueColor(c15), cls: dueCls(c15), w: c15,
+          l: "📅 15 天内到期本金 · 含逾期 · " + f15.cntWithOverdue + " 单 · 底池 " + c15.toFixed(0) + "%" },
+        { v: fmt(f30.amtWithOverdue), c: dueColor(c30), cls: dueCls(c30), w: c30,
+          l: "📅 30 天内到期本金 · 含逾期 · " + f30.cntWithOverdue + " 单 · 底池 " + c30.toFixed(0) + "%" },
         { v: bd.pool > 0 ? bd.txtActive : "-",
           c: (bd.bActive >= 300 || bd.fused) ? "#ff6b6b" : "#ffb84d",
           cls: (bd.bActive >= 300 || bd.fused) ? "danger" : "hl",
