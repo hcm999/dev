@@ -3536,7 +3536,7 @@ function renderCharts() {
             xAxis: { type: "category", data: rCats, boundaryGap: false,
                 axisLabel: { color: "#fff", fontSize: m ? 9 : 11, rotate: m ? 45 : 0, interval: m ? 2 : 0 },
                 axisLine: { lineStyle: { color: "#666" } } },
-            yAxis: { type: "value", name: "复投率 %", min: 0, max: 130,
+            yAxis: { type: "value", name: "复投率 %", min: 0, max: 120,
                 nameTextStyle: { color: "#ffb84d", fontSize: m ? 10 : 12 },
                 axisLabel: { color: "#ffb84d", fontSize: m ? 9 : 11, formatter: "{value}%" },
                 splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } },
@@ -4663,7 +4663,7 @@ function renderMainInner() {
     const mkUsdt = () => ({ type: "value", name: "UUSD", nameTextStyle: { color: "#fff", fontSize: m ? 9 : 11 },
         axisLabel: { color: "#fff", fontSize: m ? 9 : 11, formatter: v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : v },
         splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } });
-    const mkPct = () => ({ type: "value", name: "复投率 %", min: 0, max: 100, position: "right",
+    const mkPct = () => ({ type: "value", name: "复投率 %", min: 0, max: 120, position: "right",
         nameTextStyle: { color: "#ffb84d", fontSize: m ? 9 : 11 },
         axisLabel: { color: "#ffb84d", fontSize: m ? 9 : 11, formatter: "{value}%" }, splitLine: { show: false } });
     const mkUpPct = () => ({ type: "value", name: "升级率 %", min: 0, max: 100, position: "right",
