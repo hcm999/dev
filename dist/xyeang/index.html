@@ -27,7 +27,7 @@ select, input[type=number], input[type=text] { background: rgba(255,255,255,0.15
 option { color: #222; }
 .field { display: flex; align-items: center; gap: 5px; font-size: 12px; color: rgba(255,255,255,0.8); }
 
-.input-panel { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 18px; padding: 16px 18px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
+.input-panel { background: rgba(10,16,30,0.62); border-radius: 18px; padding: 16px 18px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
 .input-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
 .input-head .t { font-size: 15px; font-weight: bold; }
 .input-head .hint { font-size: 12px; color: rgba(255,255,255,0.6); line-height: 1.6; }
@@ -45,7 +45,7 @@ option { color: #222; }
 .risk-banner { border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; font-size: 13px; line-height: 1.8; border: 1px solid #ff6b6b; background: rgba(255,80,80,0.18); }
 .risk-banner.warn { border-color: #ff9800; background: rgba(255,152,0,0.16); }
 
-.progress-panel { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 18px; padding: 16px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
+.progress-panel { background: rgba(10,16,30,0.62); border-radius: 18px; padding: 16px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
 .progress-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 13px; }
 .progress-head .big { font-size: 16px; font-weight: bold; color: #51cf66; }
 .bar-wrap { height: 14px; background: rgba(0,0,0,0.4); border-radius: 10px; overflow: hidden; }
@@ -73,7 +73,7 @@ option { color: #222; }
 .log-toggle { cursor: pointer; color: #4a90e2; font-size: 12px; text-decoration: underline; }
 
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 12px; margin-bottom: 18px; }
-.stat-card { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 14px; padding: 14px; text-align: center; border: 1px solid rgba(255,255,255,0.2); }
+.stat-card { background: rgba(10,16,30,0.62); border-radius: 14px; padding: 14px; text-align: center; border: 1px solid rgba(255,255,255,0.2); }
 .stat-card.hl { border-color: #ffb84d; box-shadow: 0 0 0 1px rgba(255,184,77,0.4) inset; }
 .stat-card.danger { border-color: #ff6b6b; box-shadow: 0 0 0 1px rgba(255,107,107,0.4) inset; }
 .stat-value { font-size: 23px; font-weight: bold; color: #fff; font-variant-numeric: tabular-nums; }
@@ -83,7 +83,7 @@ option { color: #222; }
 .check-ok { color: #51cf66; font-weight: bold; } .check-bad { color: #ff6b6b; font-weight: bold; } .check-warn { color: #ffb84d; }
 
 .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
-.chart-card, .timeline-section, .wallet-section { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 18px; padding: 16px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
+.chart-card, .timeline-section, .wallet-section { background: rgba(10,16,30,0.55); border-radius: 18px; padding: 16px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
 .chart-title { color: #fff; font-size: 15px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.2); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .chart-container { height: 320px; width: 100%; }
 .timeline-chart { height: 440px; width: 100%; }
@@ -294,7 +294,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
 .section-title { font-size:14px; }
 [data-page]:not(.active) { display:none !important; }
 .nav-bar { position:sticky; top:0; z-index:60; display:flex; gap:6px; flex-wrap:nowrap; overflow-x:auto;
-    padding:8px 10px; margin-bottom:18px; background:rgba(12,18,34,.90); backdrop-filter:blur(14px);
+    padding:8px 10px; margin-bottom:18px; background:rgba(12,18,34,.96);
     border:1px solid rgba(255,255,255,.16); border-radius:14px; scrollbar-width:thin; }
 .nav-btn { flex:0 0 auto; padding:8px 14px; border-radius:20px; border:1px solid transparent;
     background:rgba(255,255,255,.08); color:#dbe5f5; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
@@ -332,7 +332,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
 .home-actions .btn-refresh:disabled { opacity:.6; cursor:wait; }
 .home-actions .muted { font-size:12px; line-height:1.6; }
 .quick-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:12px; margin-bottom:18px; }
-.quick-card { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16); border-radius:14px;
+.quick-card { background:rgba(10,16,30,.55); border:1px solid rgba(255,255,255,.16); border-radius:14px;
     padding:16px; cursor:pointer; transition:.18s; }
 .quick-card:hover { background:rgba(74,144,226,.16); border-color:#4a90e2; transform:translateY(-2px); }
 .quick-card .qi { font-size:22px; display:block; margin-bottom:8px; }
@@ -400,7 +400,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     /* 卡片：边框更亮、阴影更明确、更紧凑 */
     .stat-card, .quick-card, .chart-card, .wallet-section, .input-panel,
     .timeline-section, .progress-panel, .fc-summary, .check-panel {
-        background: rgba(255,255,255,.055);
+        background: rgba(10,16,30,.62);
         border: 1px solid rgba(110,170,255,.32);
         box-shadow: 0 2px 12px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.05);
         border-radius: 10px;
@@ -430,7 +430,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     #orderBody tr, #overdueBody tr {
         display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px;
         padding:10px 12px; margin-bottom:7px; border-radius:10px;
-        background:linear-gradient(145deg, rgba(74,144,226,.12), rgba(255,255,255,.03) 70%);
+        background:linear-gradient(145deg, rgba(74,144,226,.12), rgba(10,16,30,.78) 70%);
         border:1px solid rgba(110,170,255,.28);
     }
     #orderBody td, #overdueBody td { display:none !important; }
@@ -512,26 +512,13 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
             radial-gradient(900px 420px at 12% -6%, rgba(74,144,226,.22), transparent 60%),
             radial-gradient(700px 380px at 92% 4%, rgba(81,207,102,.13), transparent 62%);
     }
-    body::before {
-        content:""; position:fixed; inset:-30%; z-index:-1; pointer-events:none; opacity:.75;
-        background-image:
-            radial-gradient(1.5px 1.5px at 23px 37px, rgba(255,255,255,.60), transparent 70%),
-            radial-gradient(1.2px 1.2px at 130px 92px, rgba(160,200,255,.55), transparent 70%),
-            radial-gradient(1.8px 1.8px at 210px 168px, rgba(255,255,255,.40), transparent 70%),
-            radial-gradient(1.2px 1.2px at 78px 208px, rgba(130,230,180,.45), transparent 70%);
-        background-size: 260px 260px;
-        animation: starDrift 90s linear infinite;
-    }
-    @keyframes starDrift {
-        from { transform:translate3d(0,0,0); }
-        to   { transform:translate3d(-120px,-180px,0); }
-    }
+    /* 移除全屏动态星尘伪元素：部分手机浏览器会因 fixed 伪元素 + 半透明层产生整页蒙版感 */
     .header h1 {
         background: linear-gradient(90deg,#8fd6ff,#9effc7 50%,#8fb6ff);
         -webkit-background-clip:text; background-clip:text; color:transparent;
     }
     .home-kpis .stat-card {
-        background: linear-gradient(160deg, rgba(74,144,226,.16), rgba(255,255,255,.03) 62%);
+        background: linear-gradient(160deg, rgba(74,144,226,.22), rgba(10,16,30,.78) 62%);
         border-color: rgba(110,170,255,.32);
         animation: cardIn .4s ease both;
     }
