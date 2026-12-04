@@ -565,6 +565,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
 
 <div class="nav-bar" id="navBar">
     <button class="nav-btn active" data-nav="home" onclick="switchPage('home')">🏠 首页</button>
+    <button class="nav-btn" data-nav="cashflow" onclick="switchPage('cashflow')">💰 每日进出账</button>
     <button class="nav-btn" data-nav="stake" onclick="switchPage('stake')">📊 质押情况</button>
     <button class="nav-btn" data-nav="redeem" onclick="switchPage('redeem')">📋 当日赎回详情</button>
     <button class="nav-btn" data-nav="forecast" onclick="switchPage('forecast')">💰 未来到期资金</button>
@@ -716,7 +717,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
 </div>
 
 <div class="chart-card active" data-page="home" style="margin-bottom:18px;">
-    <div class="chart-title">🔁 近 30 天复投率走势（按到期日）</div>
+    <div class="chart-title">🔁 近 30 天复投率走势（按实际赎回 / 复投日）</div>
     <div class="chart-container" id="restakeRateChart" style="height:320px;"></div>
 </div>
 
@@ -743,6 +744,34 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     <div class="quick-card" onclick="switchPage('overview')"><span class="qi">📐</span>
         <div class="qt">数据总览 / 对账</div>
         <span class="qgo">查看对账校验 →</span></div>
+</div>
+
+<div class="wallet-section" data-page="cashflow" style="margin-bottom:18px;">
+    <div class="section-title">
+        <span>💰 每日进出账（按实际质押 / 赎回 / 复投日）</span>
+        <span class="muted" id="cfSub"></span>
+    </div>
+    <div class="toolbar">
+        <span class="field">统计范围
+            <select id="cfRange" onchange="renderCashflowPage()">
+                <option value="7">最近 7 天</option>
+                <option value="30" selected>最近 30 天</option>
+                <option value="90">最近 90 天</option>
+                <option value="0">全部</option>
+            </select>
+        </span>
+        <button class="btn btn-ghost" onclick="exportCashflowCsv()">⬇ 导出 CSV</button>
+    </div>
+    <div class="stats-grid" id="cfKpi" style="margin-bottom:14px;"></div>
+    <div class="chart-container" id="cfChart" style="height:300px;margin-bottom:14px;"></div>
+    <div class="table-wrapper" style="max-height:520px;">
+        <table class="grid">
+            <thead><tr>
+                <th>日期</th><th>实际入金</th><th>入金笔数</th><th>赎回本金</th><th>收益领取</th><th>实际出金</th><th>资金净额</th><th>本金复投</th><th>复投率</th>
+            </tr></thead>
+            <tbody id="cfTableBody"><tr><td colspan="9" class="empty-state">暂无数据</td></tr></tbody>
+        </table>
+    </div>
 </div>
 
 <div class="timeline-section" id="restakeSection" data-page="stake">
@@ -781,7 +810,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
         <label class="field" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
             <input type="checkbox" id="batchFuture" onchange="onMainControlChange()"> 含未来到期
         </label>
-        <button class="btn btn-ghost" id="exportBatchBtn" onclick="exportBatch()">⬇ 导出明细 CSV（含质押与到期）</button>
+        <button class="btn btn-ghost" id="exportBatchBtn" onclick="exportBatch()">⬇ 导出明细 CSV（含质押与赎回）</button>
     </div>
     <div style="display:none">
         <select id="upgradeMode"><option value="auto" selected>auto</option></select>
@@ -2571,6 +2600,43 @@ function maturityOf(o) {
     const m = Number(o.maturityTs);
     return m > 0 ? m : (Number(o.stakeTs) + Number(o.periodDays || 30) * 86400);
 }
+// 复投新单：优先用链上 previousOrderId，缺失时回落到复投时间窗配对结果
+function isReinvestNew(o) {
+    return !!(o && (Number(o.prevOrderId) > 0 || o.isRestakeNew));
+}
+// 区间现金流：实际入金（按质押日）、实际出金（按赎回日，本金+收益）、本金复投（按复投新单质押日）
+function cashflowBetween(from, to) {
+    const s = { inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, redeemPrin: 0, reward: 0,
+        reinvest: 0, reinvestCnt: 0, net: 0, rate: 0 };
+    ALL_ORDERS.forEach(o => {
+        const amt = Number(o.amount) || 0;
+        const st = Number(o.stakeTs) || 0;
+        if (st >= from && st < to) {
+            s.inAmt += amt; s.inCnt++;
+            if (isReinvestNew(o)) { s.reinvest += amt; s.reinvestCnt++; }
+        }
+        if (o.unstaked && Number(o.unstakeTs) > 0) {
+            const ut = Number(o.unstakeTs);
+            if (ut >= from && ut < to) {
+                const pf = Number(o.profitUSDT) || 0;
+                s.outAmt += amt + pf; s.outCnt++;
+                s.redeemPrin += amt; s.reward += pf;
+            }
+        }
+    });
+    s.net = s.inAmt - s.outAmt;
+    s.rate = s.redeemPrin > 0 ? s.reinvest / s.redeemPrin * 100 : 0;
+    return s;
+}
+// 历史复投率 = 全部复投新单本金 ÷ 全部实际赎回本金
+function overallRestakeRateActual() {
+    let re = 0, rp = 0;
+    ALL_ORDERS.forEach(o => {
+        if (isReinvestNew(o)) re += Number(o.amount) || 0;
+        if (o.unstaked && Number(o.unstakeTs) > 0) rp += Number(o.amount) || 0;
+    });
+    return { rate: rp > 0 ? re / rp * 100 : 0, reAmt: re, redeemPrin: rp };
+}
 function upgradeCfg() {
     const el = $("upgradeMode"), winEl = $("upgradeWin");
     const mode = (el && el.value) || "auto";
@@ -2636,6 +2702,22 @@ function computeUpgrades() {
         }
     });
     ALL_ORDERS.forEach(o => { if (o.periodDays === 30 && o.restaked) diag.d30Marked++; });
+    // 有链上 previousOrderId 的新单一律视为复投新单，并回写原单的复投状态（不参与升级率统计）
+    const _byId = new Map(ALL_ORDERS.map(o => [String(o.orderId), o]));
+    ALL_ORDERS.forEach(o => {
+        const pid = Number(o.prevOrderId) || 0;
+        if (pid <= 0) return;
+        o.isRestakeNew = true;
+        const old = _byId.get(String(pid));
+        if (old) {
+            old.hasRestake = true;
+            if (!old.restakeNewOrder) {
+                old.restakeNewOrder = String(o.orderId);
+                old.restakeNewAmt = Number(o.amount) || 0;
+                old.restakeNewPeriod = o.periodDays;
+            }
+        }
+    });
     UPGRADE_DIAG = diag;
     return cfg;
 }
@@ -2649,7 +2731,7 @@ function changeUpgradeMode() {
         const n = ALL_ORDERS.filter(o => o.upgraded).length;
         const cfg = upgradeCfg();
         hint.innerHTML = "当前口径 <b style=\"color:#51cf66;\">" + cfg.name + "</b> · 识别 <b style=\"color:#51cf66;\">" +
-            n + "</b> 笔升级（15天原单到期复投→30天）· 升级率 = 升级金额 ÷ 15天已解押金额，按到期日归因";
+            n + "</b> 笔升级（15天原单到期复投→30天）· 升级率 = 升级金额 ÷ 15天实际赎回本金，按实际赎回日归因";
     }
 }
 
@@ -2691,10 +2773,11 @@ function calcTotals() {
         total: 0, active: 0, a15: 0, a30: 0, c15: 0, c30: 0, c15all: 0, c30all: 0, amt15all: 0, amt30all: 0,
         restake: 0, restakeCnt: 0, restakeActive: 0, restake15: 0, restake30: 0, restakeRate: 0,
         unstaked: 0, unstakedCnt: 0, matured: 0, maturedCnt: 0, profit: 0, today: 0, todayCnt: 0, last24: 0, last24Cnt: 0 };
-    const activeSet = new Set();
+    const activeSet = new Set(), allSet = new Set();
     const todayStr = formatDate(new Date());
     ALL_ORDERS.forEach(o => {
         t.total += o.amount;
+        if (o.wallet) allSet.add(o.wallet);
         if (o.restaked) {
             t.restake += o.amount; t.restakeCnt++;
             if (o.periodDays === 15) t.restake15 += o.amount; else t.restake30 += o.amount;
@@ -2712,6 +2795,7 @@ function calcTotals() {
         if (o.stakeTs >= now - 86400) { t.last24 += o.amount; t.last24Cnt++; }
     });
     t.activeAddrs = activeSet.size;
+    t.addrs = allSet.size;
     t.activeShare15 = t.active ? t.a15 / t.active * 100 : 0;
     t.activeShare30 = t.active ? t.a30 / t.active * 100 : 0;
     t.restakeRate = t.total ? t.restake / t.total * 100 : 0;
@@ -2829,35 +2913,56 @@ function displayDayWindow() {
         return { from: SELECTED_DAY.ts, to: nextBucketTs(SELECTED_DAY.ts, gr), label: SELECTED_DAY.label };
     }
     const today = bucketStartTs(now, "day"), todayEnd = nextBucketTs(today, "day");
-    const hasToday = ALL_ORDERS.some(o => { const m = maturityOf(o); return m >= today && m < todayEnd && m <= now; });
+    const inToday = ts => ts >= today && ts < todayEnd && ts <= now;
+    // 实际赎回日 / 复投日任一条落在当天，即视为当天有数据
+    const hasToday = ALL_ORDERS.some(o =>
+        (o.unstaked && inToday(Number(o.unstakeTs) || 0)) ||
+        (isReinvestNew(o) && inToday(Number(o.stakeTs) || 0)));
     if (hasToday) return { from: today, to: todayEnd, label: bucketLabel(today, "day", true) };
     let latest = 0;
-    ALL_ORDERS.forEach(o => { const m = maturityOf(o); if (m <= now && m > latest) latest = m; });
+    ALL_ORDERS.forEach(o => {
+        const ut = Number(o.unstakeTs) || 0;
+        if (o.unstaked && ut > 0 && ut <= now && ut > latest) latest = ut;
+        const st = Number(o.stakeTs) || 0;
+        if (isReinvestNew(o) && st > 0 && st <= now && st > latest) latest = st;
+    });
+    if (!latest) ALL_ORDERS.forEach(o => { const m = maturityOf(o); if (m <= now && m > latest) latest = m; });
     if (latest > 0) { const d = bucketStartTs(latest, "day"); return { from: d, to: nextBucketTs(d, "day"), label: bucketLabel(d, "day", true) }; }
     return { from: today, to: todayEnd, label: bucketLabel(today, "day", true) };
 }
+// 每日复投率：分母=当日实际赎回本金（按赎回日），分子=当日复投新单本金（按复投日）
 function dailyRatesFromOrders(win) {
     const now = Math.floor(Date.now() / 1000);
-    let dueAmt = 0, due15 = 0, dueCnt = 0, reAmt = 0, reCnt = 0, wdAmt = 0, wdCnt = 0,
-        pendAmt = 0, pendCnt = 0, upAmt = 0, upOrders = 0, unstakedAmt = 0, unstaked15 = 0;
+    let unstakedAmt = 0, unstaked15 = 0, unstakedCnt = 0, reAmt = 0, reCnt = 0,
+        wdAmt = 0, wdCnt = 0, pendAmt = 0, pendCnt = 0, upAmt = 0, upOrders = 0;
     ALL_ORDERS.forEach(o => {
-        const m = maturityOf(o);
-        if (m < win.from || m >= win.to || m > now) return;
-        const a = o.amount;
-        dueAmt += a; dueCnt++;
-        if (o.periodDays === 15) due15 += a;
-        if (o.upgraded) { upAmt += a; upOrders++; }
-        const settled = o.hasRestake || o.unstaked;
-        if (settled) { unstakedAmt += a; if (o.periodDays === 15) unstaked15 += a; }
-        if (o.hasRestake) { reAmt += a; reCnt++; }
-        else if (o.unstaked) { wdAmt += a; wdCnt++; }
-        else { pendAmt += a; pendCnt++; }
+        const a = Number(o.amount) || 0;
+        if (o.unstaked && Number(o.unstakeTs) > 0) {
+            const ut = Number(o.unstakeTs);
+            if (ut >= win.from && ut < win.to) {
+                unstakedAmt += a; unstakedCnt++;
+                if (o.periodDays === 15) unstaked15 += a;
+                if (o.upgraded) { upAmt += a; upOrders++; }
+                if (!o.hasRestake) { wdAmt += a; wdCnt++; }
+            }
+        }
+        if (isReinvestNew(o)) {
+            const st = Number(o.stakeTs) || 0;
+            if (st >= win.from && st < win.to) { reAmt += a; reCnt++; }
+        }
+        if (!o.unstaked && !o.hasRestake) {
+            const m = maturityOf(o);
+            if (m >= win.from && m < win.to && m <= now) { pendAmt += a; pendCnt++; }
+        }
     });
-    return { label: win.label, dueAmt: dueAmt, due15: due15, dueCnt: dueCnt,
-        reAmt: reAmt, reCnt: reCnt, wdAmt: wdAmt, wdCnt: wdCnt, pendAmt: pendAmt, pendCnt: pendCnt,
-        upAmt: upAmt, upOrders: upOrders, unstakedAmt: unstakedAmt, unstaked15: unstaked15,
+    const cf = cashflowBetween(win.from, win.to);
+    return { label: win.label, dueAmt: unstakedAmt, due15: unstaked15, due30: unstakedAmt - unstaked15,
+        dueCnt: unstakedCnt, reAmt: reAmt, reCnt: reCnt, wdAmt: wdAmt, wdCnt: wdCnt,
+        pendAmt: pendAmt, pendCnt: pendCnt, upAmt: upAmt, upOrders: upOrders,
+        unstakedAmt: unstakedAmt, unstaked15: unstaked15,
         rate: unstakedAmt > 0 ? reAmt / unstakedAmt * 100 : 0,
         upRate: unstaked15 > 0 ? upAmt / unstaked15 * 100 : 0,
+        inAmt: cf.inAmt, inCnt: cf.inCnt, outAmt: cf.outAmt, outCnt: cf.outCnt, netAmt: cf.net,
         hasDue: unstakedAmt > 0 };
 }
 function walletFlow(days) {
@@ -3015,7 +3120,8 @@ function aggregateCtxDay(x, win) {
     const st = emptyBucket(win.from, "day"), du = emptyMaturityBucket(win.from, "day");
     const sKeys = ["total", "cnt", "d15", "d30", "f15", "f30", "restake", "rcnt", "upOrders", "upAmt"];
     const dKeys = ["dueAmt", "due15", "due30", "dueCnt", "unstakedAmt", "unstaked15",
-        "reAmt", "reCnt", "wdAmt", "wdCnt", "pendAmt", "pendCnt", "upOrders", "upAmt",
+        "reAmt", "reCnt", "wdAmt", "wdCnt", "pendAmt", "pendCnt",
+        "inAmt", "inCnt", "outAmt", "outCnt", "upOrders", "upAmt",
         "new15", "new15Cnt", "new30", "new30Cnt", "unmatched"];
     for (let i = 0; i < x.allTs.length; i++) {
         const ts = x.allTs[i];
@@ -3040,10 +3146,11 @@ function aggregateCtxDay(x, win) {
     du.upAmtRate = du.reAmt > 0 ? du.upAmt / du.reAmt * 100 : 0;
     du.upOrderRate = du.reCnt > 0 ? du.upOrders / du.reCnt * 100 : 0;
     du.upRate15 = du.unstaked15 > 0 ? du.upAmt / du.unstaked15 * 100 : 0;
+    du.netAmt = du.inAmt - du.outAmt;
     return { st: st, du: du };
 }
 
-const PAGE_NAMES = ["home", "stake", "redeem", "forecast", "rank", "orders", "overdue", "whitelist", "overview"];
+const PAGE_NAMES = ["home", "cashflow", "stake", "redeem", "forecast", "rank", "orders", "overdue", "whitelist", "overview"];
 let CURRENT_PAGE = "home";
 function switchPage(name, fromHash) {
     if (PAGE_NAMES.indexOf(name) < 0) name = "home";
@@ -3067,6 +3174,7 @@ function switchPage(name, fromHash) {
         Object.keys(CH).forEach(function (k) { try { CH[k].resize(); } catch (e) {} });
         try {
             if (name === "home") renderCharts();
+            else if (name === "cashflow") renderCashflowPage();
             else if (name === "stake") renderMain();
             else if (name === "forecast") { renderForecast(); renderForecastDaily(); }
             else if (name === "rank") renderCharts();
@@ -3089,6 +3197,8 @@ function renderHomeKpis() {
     try { f7 = futurePayout(7, true); f15 = futurePayout(15, true); f30 = futurePayout(30, true); } catch (e) {}
     let day = { rate: 0, upRate: 0, label: "—", unstakedAmt: 0, hasDue: false };
     try { day = dailyRatesFromOrders(displayDayWindow()); } catch (e) {}
+    let hist = { rate: 0, reAmt: 0, redeemPrin: 0 };
+    try { hist = overallRestakeRateActual(); } catch (e) {}
     let wt = { newCnt: 0, newAmt: 0, leftCnt: 0, leftAmt: 0 };
     try { wt = walletFlow(30).today; } catch (e) {}
 
@@ -3118,9 +3228,9 @@ function renderHomeKpis() {
           cls: (bd.bPayout >= 300) ? "danger" : "hl",
           w: Math.min(100, bd.bPayout / 5),
           l: "💥 本息泡沫率 · 活跃质押本息÷底池" },
-        { v: day.hasDue ? day.rate.toFixed(2) + "%" : "-",
-          c: "#ffb84d", cls: "hl", w: day.hasDue ? Math.min(100, day.rate) : 0,
-          l: "🔁 当日复投率 · 已复投 " + fmt(day.reAmt) + " / 已赎回 " + fmt(day.unstakedAmt) },
+        { v: (day.hasDue ? day.rate.toFixed(2) + "%" : "-") + " / " + hist.rate.toFixed(2) + "%",
+          c: "#ffb84d", cls: "hl", fs: 19, w: day.hasDue ? Math.min(100, day.rate) : 0,
+          l: "🔁 复投率（当日 / 历史）<br><span class='muted'>已复投 " + fmt(day.reAmt) + " / 已赎回 " + fmt(day.unstakedAmt) + "</span>" },
         { v: "+" + wt.newCnt, c: "#51cf66", act: "openWalletFlow('new')",
           l: "🆕 今日新增钱包 · 首押 " + fmt(wt.newAmt, 2) + " UUSD" },
         { v: "-" + wt.leftCnt, c: "#ff6b6b", act: "openWalletFlow('lost')",
@@ -3129,7 +3239,7 @@ function renderHomeKpis() {
     box.innerHTML = cards.map(function (c) {
         var wl = c.w != null ? '<div class="waterline" style="width:' + Math.min(100, Math.max(0, c.w)).toFixed(1) + '%"></div>' : "";
         return '<div class="stat-card ' + (c.cls || "") + '"' + (c.act ? ' style="cursor:pointer" onclick="' + c.act + '"' : "") +
-            '><div class="stat-value" style="color:' + c.c + '">' + c.v +
+            '><div class="stat-value" style="color:' + c.c + ";" + (c.fs ? "font-size:" + c.fs + "px;" : "") + '">' + c.v +
             '</div><div class="stat-label">' + c.l + "</div>" + wl + "</div>";
     }).join("");
     const dl = $("homeDayLabel");
@@ -3233,7 +3343,7 @@ function renderStats() {
         { v: fmt(bd.redeemable), l: "💧 可兑换金额 = 底池 − 同时全部卖出实得 (UUSD)" + (bd.sellOut > 0 ? " · 卖出实得 " + fmt(bd.sellOut, 2) : ""), c: "#26c6da" },
         { v: bd.txtActive, l: "🫧 本金泡沫率 = 在押本金 " + fmt(bd.activeStake) + " ÷ 底池", c: "#ffb84d", cls: "hl" },
         { v: bd.txtPayout, l: "💥 本息泡沫率 = 活跃质押本息 " + fmt(bd.activePayout) + " ÷ 底池", c: "#ff6b6b", cls: "danger" },
-        { v: day.hasDue ? day.rate.toFixed(2) + "%" : "-", l: "🔁 当天复投率 = 当日已复投 ÷ 当日已赎回（15+30天）· " + day.label + " · 分母 " + fmt(day.unstakedAmt, 2), c: "#ffb84d", cls: "hl" }
+        { v: (day.hasDue ? day.rate.toFixed(2) + "%" : "-") + " / " + (function () { try { return overallRestakeRateActual().rate.toFixed(2) + "%"; } catch (e) { return "-"; } })(), l: "🔁 复投率（当日 / 历史）· 按实际赎回 / 复投日 · " + day.label + " · 当日分母 " + fmt(day.unstakedAmt, 2), c: "#ffb84d", cls: "hl" }
     ];
     $("globalStats").innerHTML = cards.map(c =>
         '<div class="stat-card ' + (c.cls || "") + '"><div class="stat-value" style="' + (c.c ? "color:" + c.c + ";" : "") + '">' + c.v +
@@ -3290,7 +3400,7 @@ function renderCheck() {
         "；近24h新增 " + fmt(cr.last24, 4) + "（" + cr.last24Cnt + " 单）是<b>单日流量</b>，×30 只在每日均匀且已满30天的稳态下接近存量，开盘期与复投/解押并存时不成立。</div>";
     h += '<div class="muted">🥧 饼图=当前在押本金；📅「到期本金」卡=未来到期流量（不含逾期）；📅「到期本息」卡=本金+利润（' +
         (incOv ? "含逾期" : "不含逾期") + '）；🫧 泡沫率分子=累计质押（含已解押）。</div>';
-    h += '<div>🔁 <b>复投率 = 已复投本金 ÷ 已解押金额</b>，已解押金额 = 已复投原单 + 仅解押未复投（两者资金均已从原单解押）；<b>到期未处理</b>（到期但既未解押也未复投）不计入分母。⬆ 升级率同理以 15天已解押金额为分母。</div>';
+    h += '<div>🔁 <b>复投率 = 当日复投新单本金 ÷ 当日实际赎回本金</b>，均按实际发生日期归因（复投日 / 赎回日）；<b>到期未处理</b>（到期但既未解押也未复投）不计入分母。⬆ 升级率同理以 15 天实际赎回本金为分母。</div>';
 
     const chainOrders = (g.nextOrderId || 1) - 1;
     if (chainOrders > 0 && t.orders < chainOrders) {
@@ -3392,7 +3502,7 @@ function renderCharts() {
             ] }]
     });
 
-    // 复投率走势：按到期日逐日统计（近 30 天），口径 = 当日已复投 ÷ 当日已赎回（15天+30天）
+    // 复投率走势：按实际赎回日 / 复投日逐日统计（近 30 天），口径 = 当日复投新单本金 ÷ 当日实际赎回本金
     const rc = initChart("restakeRateChart");
     if (rc) {
         const nowTs = Math.floor(Date.now() / 1000);
@@ -4249,22 +4359,156 @@ function renderMain() {
     finally { MAIN_BUSY = false; }
 }
 
-function renderKpiCards(st, du, title, isDay) {
+function renderKpiCards(st, du, title, isDay, win) {
     const upRate15 = du.unstaked15 > 0 ? du.upAmt / du.unstaked15 * 100 : 0;
+    const cf = win ? cashflowBetween(win.from, win.to) : { inAmt: du.inAmt || 0, outAmt: du.outAmt || 0, net: du.netAmt || 0 };
+    const net = cf.net || 0;
     const kpis = [
         { v: fmt(st.total), l: "📈 " + title + " 新增质押 (UUSD) · " + fmt(st.cnt) + " 单", c: "#4a90e2", cls: "hl" },
         { v: fmt(st.d15) + " / " + fmt(st.d30), l: "15天 / 30天 新增质押 (UUSD)", c: "#7e57c2" },
-        { v: fmt(du.unstakedAmt), l: "📆 " + title + " 已解押金额 (UUSD) · " + fmt(du.reCnt + du.wdCnt) + " 单（复投分母 = 已复投 + 仅解押）", c: "#4a90e2", cls: "hl" },
-        { v: fmt(du.reAmt), l: "🔁 " + title + " 已复投本金 (UUSD) · " + fmt(du.reCnt) + " 单", c: "#ba68c8" },
+        { v: fmt(du.unstakedAmt), l: "📆 " + title + " 已赎回本金 (UUSD) · " + fmt(du.reCnt + du.wdCnt) + " 单（复投分母 = 已复投 + 仅解押）", c: "#4a90e2", cls: "hl" },
+        { v: fmt(du.reAmt), l: "🔁 " + title + " 已复投本金 (UUSD) · " + fmt(du.reCnt) + " 单（按复投日）", c: "#ba68c8" },
         { v: fmt(du.wdAmt), l: "📤 " + title + " 仅解押本金 (UUSD) · " + fmt(du.wdCnt) + " 单", c: "#ff6b6b" },
         { v: fmt(du.pendAmt), l: "⏳ " + title + " 到期未处理本金 (UUSD) · " + fmt(du.pendCnt) + " 单（不计入分母）", c: "#aaa" },
-        { v: du.unstakedAmt > 0 ? du.restakeRate.toFixed(2) + "%" : "-", l: "🔁 当天复投率 = 当日已复投 ÷ 当日已赎回（15+30天）", c: "#ffb84d", cls: "hl" },
-        { v: du.unstaked15 > 0 ? upRate15.toFixed(2) + "%" : "-", l: "⬆ 当天升级率 = 15天升级金额 ÷ 15天已解押金额", c: "#51cf66", cls: "hl" }
+        { v: du.unstakedAmt > 0 ? du.restakeRate.toFixed(2) + "%" : "-", l: "🔁 当日复投率 = 当日复投新单本金 ÷ 当日实际赎回本金", c: "#ffb84d", cls: "hl" },
+        { v: (net >= 0 ? "+" : "") + fmt(net, 2), l: "💵 当日资金净额 = 实际入金 " + fmt(cf.inAmt, 2) + " − 实际出金 " + fmt(cf.outAmt, 2), c: net >= 0 ? "#51cf66" : "#ff6b6b", cls: net >= 0 ? "hl" : "danger" }
     ];
     $("restakeKpis").innerHTML = kpis.map(k =>
         '<div class="stat-card ' + (k.cls || "") + '"><div class="stat-value" style="' + (k.c ? "color:" + k.c + ";" : "") + '">' + k.v +
         '</div><div class="stat-label">' + k.l + "</div></div>").join("");
     return {};
+}
+
+// ===== 每日进出账（移植自 dev-admin「每天进出账」） =====
+function cfEmptyDay() {
+    return { in: 0, inCnt: 0, out: 0, outCnt: 0, redeemPrincipal: 0, reward: 0, reinvest: 0, reinvestCnt: 0 };
+}
+function buildCashflowDailyMap() {
+    const map = new Map();
+    const ensure = ts => {
+        const k = bucketStartTs(ts, "day");
+        if (!map.has(k)) map.set(k, cfEmptyDay());
+        return map.get(k);
+    };
+    ALL_ORDERS.forEach(o => {
+        const amt = Number(o.amount) || 0;
+        if (Number(o.stakeTs) > 0) {
+            const d = ensure(Number(o.stakeTs));
+            d.in += amt; d.inCnt++;
+            if (isReinvestNew(o)) { d.reinvest += amt; d.reinvestCnt++; }
+        }
+        if (o.unstaked && Number(o.unstakeTs) > 0) {
+            const d = ensure(Number(o.unstakeTs));
+            const pf = Number(o.profitUSDT) || 0;
+            d.out += amt + pf; d.outCnt++;
+            d.redeemPrincipal += amt; d.reward += pf;
+        }
+    });
+    return map;
+}
+function cfRangeRows() {
+    const map = buildCashflowDailyMap();
+    const range = parseInt((($("cfRange") || {}).value) || "30", 10) || 0;
+    const today = bucketStartTs(Math.floor(Date.now() / 1000), "day");
+    let start;
+    if (range > 0) start = bucketStartTs(today - (range - 1) * 86400, "day");
+    else {
+        let min = today;
+        map.forEach((v, k) => { if (k < min) min = k; });
+        start = bucketStartTs(min, "day");
+    }
+    const openStart = bucketStartTs(OPEN_TS, "day");
+    if (start < openStart) start = openStart;
+    const rows = [];
+    let cur = start, guard = 0;
+    while (cur <= today && guard++ < BUCKET_CAP) {
+        rows.push({ ts: cur, d: map.get(cur) || cfEmptyDay() });
+        cur = nextBucketTs(cur, "day");
+    }
+    const tot = cfEmptyDay();
+    rows.forEach(r => {
+        ["in", "inCnt", "out", "outCnt", "redeemPrincipal", "reward", "reinvest", "reinvestCnt"].forEach(k => { tot[k] += r.d[k]; });
+    });
+    return { rows: rows, tot: tot, range: range };
+}
+function renderCashflowPage() {
+    const box = $("cfKpi"), body = $("cfTableBody"), sub = $("cfSub");
+    if (!body) return;
+    if (!ALL_ORDERS.length) {
+        if (box) box.innerHTML = "";
+        if (sub) sub.textContent = "";
+        body.innerHTML = '<tr><td colspan="9" class="empty-state">暂无数据</td></tr>';
+        const c0 = CH.cfChart; if (c0) c0.clear();
+        return;
+    }
+    const r = cfRangeRows(), t = r.tot;
+    const net = t.in - t.out;
+    const rate = t.redeemPrincipal > 0 ? t.reinvest / t.redeemPrincipal * 100 : 0;
+    const cards = [
+        { v: fmt(t.in, 2), l: "💵 实际入金 · " + t.inCnt + " 笔", c: "#51cf66", cls: "hl" },
+        { v: fmt(t.out, 2), l: "📤 实际出金 · " + t.outCnt + " 笔 · 收益 " + fmt(t.reward, 2), c: "#ff6b6b", cls: "danger" },
+        { v: (net >= 0 ? "+" : "") + fmt(net, 2), l: "📊 资金净额 = 实际入金 − 实际出金", c: net >= 0 ? "#51cf66" : "#ff6b6b", cls: "hl" },
+        { v: fmt(t.reinvest, 2), l: "🔁 本金复投 · " + t.reinvestCnt + " 笔 · 复投率 " + (rate > 0 ? rate.toFixed(2) + "%" : "-"), c: "#ba68c8" }
+    ];
+    if (box) box.innerHTML = cards.map(c =>
+        '<div class="stat-card ' + (c.cls || "") + '"><div class="stat-value" style="color:' + c.c + '">' + c.v +
+        '</div><div class="stat-label">' + c.l + "</div></div>").join("");
+    if (sub) sub.innerHTML = (r.range > 0 ? "最近 " + r.range + " 天" : "全部") + " · " + r.rows.length +
+        " 天 · 资金净额 <b style='color:" + (net >= 0 ? "#51cf66" : "#ff6b6b") + ";'>" +
+        (net >= 0 ? "+" : "") + fmt(net, 2) + "</b> UUSD";
+    const ch = initChart("cfChart");
+    if (ch) {
+        ch.setOption({
+            tooltip: { trigger: "axis", formatter: function (ps) {
+                const i = ps[0].dataIndex, d = r.rows[i].d, n = d.in - d.out;
+                return "<b>" + bucketLabel(r.rows[i].ts, "day", true) + "</b><br/>实际入金: <b style='color:#51cf66;'>" + fmt(d.in, 2) +
+                    "</b> UUSD（" + d.inCnt + " 笔）<br/>实际出金: <b style='color:#ff6b6b;'>" + fmt(d.out, 2) +
+                    "</b> UUSD（" + d.outCnt + " 笔）<br/>资金净额: <b style='color:" + (n >= 0 ? "#51cf66" : "#ff6b6b") + ";'>" +
+                    (n >= 0 ? "+" : "") + fmt(n, 2) + "</b> UUSD<br/>本金复投: " + fmt(d.reinvest, 2) + " UUSD（" + d.reinvestCnt + " 笔）";
+            } },
+            legend: { type: "scroll", top: 0, data: ["实际入金", "实际出金", "资金净额"], textStyle: { color: "#fff", fontSize: isM() ? 9 : 11 } },
+            grid: { left: 8, right: 8, bottom: 48, top: 36, containLabel: true },
+            xAxis: { type: "category", data: r.rows.map(x => bucketLabel(x.ts, "day", false)),
+                axisLabel: { color: "#fff", fontSize: isM() ? 9 : 11, rotate: 45 }, axisLine: { lineStyle: { color: "#666" } } },
+            yAxis: { type: "value", name: "UUSD", nameTextStyle: { color: "#fff" },
+                axisLabel: { color: "#fff", formatter: v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : v },
+                splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } },
+            series: [
+                { name: "实际入金", type: "bar", data: r.rows.map(x => Number(x.d.in.toFixed(2))), itemStyle: { color: "#51cf66" }, barMaxWidth: 28 },
+                { name: "实际出金", type: "bar", data: r.rows.map(x => Number(x.d.out.toFixed(2))), itemStyle: { color: "#ff6b6b" }, barMaxWidth: 28 },
+                { name: "资金净额", type: "line", data: r.rows.map(x => Number((x.d.in - x.d.out).toFixed(2))), smooth: true,
+                  symbol: "circle", lineStyle: { color: "#ffb84d", width: 2.5 }, itemStyle: { color: "#ffb84d" }, z: 5 }
+            ]
+        });
+    }
+    const A = v => v > 0 ? '<span class="amount-number">' + fmt(v, 2) + "</span>" : '<span class="mdash">-</span>';
+    body.innerHTML = r.rows.slice().reverse().map(x => {
+        const d = x.d, n = d.in - d.out, rt = d.redeemPrincipal > 0 ? d.reinvest / d.redeemPrincipal * 100 : 0;
+        return "<tr><td><b>" + bucketLabel(x.ts, "day", true) + "</b></td>" +
+            '<td style="color:#51cf66;font-weight:bold;">' + A(d.in) + "</td>" +
+            "<td>" + (d.inCnt || '<span class="mdash">-</span>') + "</td>" +
+            "<td>" + A(d.redeemPrincipal) + "</td>" +
+            "<td>" + A(d.reward) + "</td>" +
+            '<td style="color:#ff6b6b;font-weight:bold;">' + A(d.out) + "</td>" +
+            '<td style="color:' + (n >= 0 ? "#51cf66" : "#ff6b6b") + ';font-weight:bold;">' +
+            (n !== 0 ? (n >= 0 ? "+" : "") + fmt(n, 2) : '<span class="mdash">-</span>') + "</td>" +
+            "<td>" + A(d.reinvest) + "</td>" +
+            "<td>" + (rt > 0 ? rt.toFixed(2) + "%" : '<span class="mdash">-</span>') + "</td></tr>";
+    }).join("") || '<tr><td colspan="9" class="empty-state">暂无数据</td></tr>';
+}
+function exportCashflowCsv() {
+    if (!ALL_ORDERS.length) return;
+    const r = cfRangeRows();
+    const data = [["日期", "实际入金", "入金笔数", "赎回本金", "收益领取", "实际出金", "资金净额", "本金复投", "复投笔数", "复投率%"]];
+    r.rows.forEach(x => {
+        const d = x.d, n = d.in - d.out, rt = d.redeemPrincipal > 0 ? d.reinvest / d.redeemPrincipal * 100 : 0;
+        data.push([bucketLabel(x.ts, "day", true), d.in.toFixed(2), d.inCnt, d.redeemPrincipal.toFixed(2),
+            d.reward.toFixed(2), d.out.toFixed(2), n.toFixed(2), d.reinvest.toFixed(2), d.reinvestCnt, rt.toFixed(2)]);
+    });
+    const t = r.tot, net = t.in - t.out, rate = t.redeemPrincipal > 0 ? t.reinvest / t.redeemPrincipal * 100 : 0;
+    data.push(["合计", t.in.toFixed(2), t.inCnt, t.redeemPrincipal.toFixed(2), t.reward.toFixed(2),
+        t.out.toFixed(2), net.toFixed(2), t.reinvest.toFixed(2), t.reinvestCnt, rate.toFixed(2)]);
+    downloadCSV("DEV每日进出账_" + (r.range > 0 ? "最近" + r.range + "天_" : "全部_") + formatDate(new Date()) + ".csv", data);
 }
 
 function selectDay(idx) {
@@ -4289,18 +4533,20 @@ function applyDaySelection() {
         bar.style.display = "block";
         bar.innerHTML = "📅 <b style=\"color:#51cf66;\">已选中 " + label + "</b> —— 上方数据已切换为<b>该时段详细值</b>。" +
             '<button class="btn btn-ghost" style="padding:2px 10px;margin-left:10px;" onclick="clearDaySelection()">✖ 恢复当天</button>';
-        $("restakeSub").innerHTML = "<b style='color:#51cf66;'>已选中 " + label + "</b> · 新增质押 " + fmt(st.total) +
-            " UUSD · 已解押 " + fmt(du.unstakedAmt) + " UUSD · 当天复投率 " + du.restakeRate.toFixed(2) +
-            "% · 当天升级率 " + (du.unstaked15 > 0 ? (du.upAmt / du.unstaked15 * 100).toFixed(2) : "0.00") + "%";
     } else {
         st = x.dayS; du = x.dayD; label = x.dayLabel;
         bar.style.display = "none"; bar.innerHTML = "";
-        $("restakeSub").innerHTML = "当天 <b style='color:#51cf66;'>" + label + "</b> · 新增质押 " + fmt(st.total) +
-            " UUSD · 已解押 " + fmt(du.unstakedAmt) + " UUSD · 当天复投率 " + du.restakeRate.toFixed(2) +
-            "% · 当天升级率 " + (du.unstaked15 > 0 ? (du.upAmt / du.unstaked15 * 100).toFixed(2) : "0.00") + "%";
     }
-    renderKpiCards(st, du, label, true);
-    $("mixTitle").innerHTML = "📊 " + x.g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 到期解押金额 · 线=复投率(已复投÷已赎回)（右轴）· " +
+    const win = SELECTED_DAY
+        ? { from: SELECTED_DAY.ts, to: nextBucketTs(SELECTED_DAY.ts, SELECTED_DAY.gran || x.c.gran) }
+        : x.dayWin;
+    const cf = cashflowBetween(win.from, win.to);
+    const netTxt = (cf.net >= 0 ? "+" : "") + fmt(cf.net, 2);
+    $("restakeSub").innerHTML = (SELECTED_DAY ? "<b style='color:#51cf66;'>已选中 " + label + "</b>" : "当天 <b style='color:#51cf66;'>" + label + "</b>") +
+        " · 新增质押 " + fmt(st.total) + " UUSD · 已赎回本金 " + fmt(du.unstakedAmt) + " UUSD · 复投率 " +
+        du.restakeRate.toFixed(2) + "%（按实际赎回/复投日）· 当日资金净额 " + netTxt;
+    renderKpiCards(st, du, label, true, win);
+    $("mixTitle").innerHTML = "📊 " + x.g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 实际赎回本金 · 线=复投率(复投新单÷实际赎回本金)（右轴）· " +
         (SELECTED_DAY ? "所选时段" : "当天") + "复投率 <b style=\"color:#ffb84d;\">" + du.restakeRate.toFixed(2) + "%</b>";
     renderStats();
     const cm = CH.dailyMixChart;
@@ -4324,8 +4570,8 @@ function renderMainInner() {
     const boundary = c.gran === "day" ? "本地 00:00" : (c.gran === "h12" ? "00:00 / 12:00" :
         (c.gran === "h4" ? "00 / 04 / 08 / 12 / 16 / 20 点" : "每个整点"));
 
-    $("mixTitle").innerHTML = "📊 " + g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 到期解押金额 · 线=复投率(已复投÷已解押金额)（右轴）";
-    $("exportBatchBtn").innerHTML = "⬇ 导出" + (c.gran === "day" ? "每日" : g.name) + "明细 CSV（含质押与到期）";
+    $("mixTitle").innerHTML = "📊 " + g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 实际赎回本金 · 线=复投率(复投新单÷实际赎回本金)（右轴）";
+    $("exportBatchBtn").innerHTML = "⬇ 导出" + (c.gran === "day" ? "每日" : g.name) + "明细 CSV（含质押与赎回）";
     $("granHint").innerHTML = "";
 
     if (!ALL_ORDERS.length) {
@@ -4334,7 +4580,7 @@ function renderMainInner() {
         $("restakeSub").innerHTML = "";
         $("restakeKpis").innerHTML = '<div class="stat-card"><div class="stat-value">-</div><div class="stat-label">等待抓取</div></div>';
         $("batchDiag").innerHTML = ""; $("batchSummary").innerHTML = "";
-        $("batchTableBox").innerHTML = '<div class="empty-state">抓取完成后显示按到期日的复投 / 解押 / 升级明细</div>';
+        $("batchTableBox").innerHTML = '<div class="empty-state">抓取完成后显示按实际赎回 / 复投日的复投 / 解押 / 升级明细</div>';
         ["dailyMixChart"].forEach(id => {
             const ch = initChart(id); if (ch) ch.clear();
         });
@@ -4366,7 +4612,7 @@ function renderMainInner() {
         dayWin: dayWin, dayS: dayAgg.st, dayD: dayAgg.du, dayLabel: dayWin.label };
 
     $("upgradeHint").innerHTML = "当前口径 <b style=\"color:#51cf66;\">" + upCfg.name + "</b> · 区间识别 <b style=\"color:#51cf66;\">" +
-        fmt(sD.upOrders) + "</b> 单 / <b style=\"color:#51cf66;\">" + fmt(sD.upUsers) + "</b> 人（去重地址，按到期日）";
+        fmt(sD.upOrders) + "</b> 单 / <b style=\"color:#51cf66;\">" + fmt(sD.upUsers) + "</b> 人（去重地址，按实际赎回日）";
 
     
     const mkAxis = () => ({ type: "category", data: labels,
@@ -4387,19 +4633,21 @@ function renderMainInner() {
         let t = "<b>" + dates[i] + "</b> <span style='opacity:.7;'>(" + g.name + ")</span><br/>";
         t += "<span style='color:#9ad;'>【按质押日】</span>新增质押 <b style='color:#fff;font-size:13px;'>" + fmt(st.total) +
             "</b> UUSD / " + st.cnt + " 单（15天 " + fmt(st.d15) + " / 30天 " + fmt(st.d30) + "）<br/>";
-        t += "<span style='color:#9f9;'>【按到期日】</span>到期解押金额 <b style='color:#26c6da;font-size:13px;'>" + fmt(du.dueAmt) +
-            "</b> UUSD / " + du.dueCnt + " 单 / " + du.dueUsers + " 人（15天到期 " + fmt(du.due15) + " / 30天到期 " + fmt(du.due30) + "）<br/>";
-        t += "✅ <b>当日已赎回金额（分母）</b> <b style='color:#fff;font-size:13px;'>" + fmt(du.unstakedAmt) +
+        t += "<span style='color:#9f9;'>【按实际赎回日】</span>实际赎回本金 <b style='color:#26c6da;font-size:13px;'>" + fmt(du.unstakedAmt) +
+            "</b> UUSD / " + du.dueCnt + " 单 / " + du.dueUsers + " 人（15天 " + fmt(du.due15) + " / 30天 " + fmt(du.due30) + "）<br/>";
+        t += "✅ <b>当日实际赎回本金（分母）</b> <b style='color:#fff;font-size:13px;'>" + fmt(du.unstakedAmt) +
             "</b> UUSD = 已复投 " + fmt(du.reAmt) + " + 仅解押 " + fmt(du.wdAmt) + "<br/>";
+        t += "💵 <b>资金净额</b> <b style='color:" + (du.netAmt >= 0 ? "#51cf66" : "#ff6b6b") + ";font-size:13px;'>" +
+            (du.netAmt >= 0 ? "+" : "") + fmt(du.netAmt) + "</b> UUSD = 实际入金 " + fmt(du.inAmt) + " − 实际出金 " + fmt(du.outAmt) + "<br/>";
         t += "<span style='color:#9ad;'>图中数值</span>：15天 " + fmt(st.d15) + " + 30天 " + fmt(st.d30) +
-            " = 新增 " + fmt(st.total) + " UUSD · 到期解押 " + fmt(du.dueAmt) +
+            " = 新增 " + fmt(st.total) + " UUSD · 实际赎回 " + fmt(du.unstakedAmt) +
             " UUSD · <b style='color:#ffb84d;'>复投率 " + du.restakeRate.toFixed(2) + "%</b><br/>";
-        t += "🔁 已复投 <b style='color:#ba68c8;'>" + fmt(du.reAmt) + "</b>（" + du.reCnt + " 单）· " +
+        t += "🔁 已复投 <b style='color:#ba68c8;'>" + fmt(du.reAmt) + "</b>（" + du.reCnt + " 单，按复投日）· " +
             "📤 仅解押 <b style='color:#ff6b6b;'>" + fmt(du.wdAmt) + "</b>（" + du.wdCnt + " 单）· ⏳ 未处理 " + fmt(du.pendAmt) + "（" + du.pendCnt + " 单，不计入分母）<br/>";
-        t += "<b style='color:#ffb84d;font-size:14px;'>复投率 " + du.restakeRate.toFixed(2) + "%</b> = 当日已复投 ÷ 当日已赎回（15天+30天）<br/>";
+        t += "<b style='color:#ffb84d;font-size:14px;'>复投率 " + du.restakeRate.toFixed(2) + "%</b> = 当日复投新单本金 ÷ 当日实际赎回本金（按实际赎回 / 复投日）<br/>";
         t += "⬆ 升级金额 <b style='color:#51cf66;'>" + fmt(du.upAmt) + "</b> UUSD / " + fmt(du.upOrders) + " 单 / " + fmt(du.upUsers) +
-            " 人 · <b>升级率 " + du.upRate15.toFixed(2) + "%</b> = 升级金额 ÷ 15天已解押金额 " + fmt(du.unstaked15) + "<br/>";
-        t += "复投新单：30天 " + fmt(du.new30) + " / 15天 " + fmt(du.new15) + " UUSD · 未配对 " + du.unmatched + " 单<br/>";
+            " 人 · <b>升级率 " + du.upRate15.toFixed(2) + "%</b> = 升级金额 ÷ 15天实际赎回本金 " + fmt(du.unstaked15) + "<br/>";
+        t += "复投新单：30天 " + fmt(du.new30) + " / 15天 " + fmt(du.new15) + " UUSD<br/>";
         t += "<span style='opacity:.65;'>👉 点击柱子可把上方整体数据切换为此时段</span>";
         return t;
     };
@@ -4411,7 +4659,7 @@ function renderMainInner() {
         cm.setOption({
             tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: mainTip },
             legend: { type: "scroll", top: 0, itemWidth: m ? 11 : 16, itemGap: m ? 8 : 16,
-                data: ["15天新增质押", "30天新增质押", "到期解押金额", "复投率(÷已解押金额)"],
+                data: ["15天新增质押", "30天新增质押", "实际赎回本金", "复投率(÷实际赎回本金)"],
                 textStyle: { color: "#fff", fontSize: m ? 9 : 11 } },
             grid: { left: 8, right: m ? 12 : 58, bottom: 58, top: m ? 48 : 38, containLabel: true },
             dataZoom: mkZoom(allTs.length, c.gran),
@@ -4422,11 +4670,11 @@ function renderMainInner() {
                   itemStyle: { color: "#4a90e2" }, emphasis: emph, barMaxWidth: m ? 20 : 38 },
                 { name: "30天新增质押", type: "bar", stack: "stake", data: S.map(r => Number(r.d30.toFixed(2))),
                   itemStyle: { color: "#7e57c2", borderRadius: [4, 4, 0, 0] }, emphasis: emph, barMaxWidth: m ? 20 : 38 },
-                { name: "到期解押金额", type: "bar", stack: "due", data: D.map(r => Number(r.dueAmt.toFixed(2))),
+                { name: "实际赎回本金", type: "bar", stack: "due", data: D.map(r => Number(r.dueAmt.toFixed(2))),
                   itemStyle: { color: "#26c6da", borderRadius: [4, 4, 0, 0] }, emphasis: emph, barMaxWidth: m ? 20 : 38,
                   label: { show: !m && allTs.length <= 40, position: "top", color: "#7de3f4", fontSize: 10,
                     formatter: p => p.value > 0 ? fmt(p.value) : "" } },
-                { name: "复投率(÷已解押金额)", type: "line", yAxisIndex: 1, data: D.map(r => Number(r.restakeRate.toFixed(2))),
+                { name: "复投率(÷实际赎回本金)", type: "line", yAxisIndex: 1, data: D.map(r => Number(r.restakeRate.toFixed(2))),
                   smooth: true, symbol: "circle", symbolSize: 6, connectNulls: true,
                   lineStyle: { color: "#ffb84d", width: 2.5 }, itemStyle: { color: "#ffb84d" }, z: 5,
                   label: { show: true, position: "top", color: "#ffd08a", fontSize: 10, fontWeight: "bold",
@@ -4453,9 +4701,10 @@ function renderMainInner() {
     const upRate15 = sD.upRate15;
     const handled = sD.reAmt + sD.wdAmt;
     let h = "<div>📌 " + c.rangeTxt + " · " + allTs.length + " " + g.counter + "：新增质押 " + fmt(sS.total) +
-        " UUSD / 已解押金额 <b>" + fmt(sD.unstakedAmt) + "</b> UUSD（= 已复投 " + fmt(sD.reAmt) + " + 仅解押 " + fmt(sD.wdAmt) +
+        " UUSD / 已赎回本金 <b>" + fmt(sD.unstakedAmt) + "</b> UUSD（= 已复投 " + fmt(sD.reAmt) + " + 仅解押 " + fmt(sD.wdAmt) +
         "）/ 到期未处理 " + fmt(sD.pendAmt) + " UUSD 不计入分母 / <b style=\"color:#ffb84d;\">复投率 " + sD.restakeRate.toFixed(2) +
-        "%</b> / 升级率 " + upRate15.toFixed(2) + "%</div>";
+        "%</b>（按实际赎回 / 复投日）/ 资金净额 <b style=\"color:" + (sD.netAmt >= 0 ? "#51cf66" : "#ff6b6b") + ";\">" +
+        (sD.netAmt >= 0 ? "+" : "") + fmt(sD.netAmt) + "</b> / 升级率 " + upRate15.toFixed(2) + "%</div>";
     $("batchSummary").innerHTML = h;
 
     
@@ -4467,44 +4716,43 @@ function renderMainInner() {
         (desc.length > TABLE_CAP ? '<div class="check-warn" style="margin-bottom:8px;">⚠️ 共 ' + desc.length + ' ' + g.counter + '，表格仅显示最近 ' + TABLE_CAP + ' 个（为保持页面流畅）；完整数据请导出 CSV。</div>' : '') +
         '<div class="table-wrapper" style="max-height:460px;"><table class="grid"><thead><tr>' +
         "<th>日期（" + g.name + "）</th><th>当日新增质押</th><th>15天新增</th><th>30天新增</th>" +
-        "<th>到期解押金额</th><th>✅ 已解押金额(分母)</th><th>15天到期</th><th>到期单数</th><th>🔁 已复投本金</th><th>复投率</th><th>📤 仅解押本金</th><th>仅解押单数</th><th>⏳ 到期未处理</th>" +
-        "<th>⬆ 升级金额</th><th>⬆ 升级率</th><th>升级人数</th><th>升级单数</th>" +
-        "<th>复投新单30天</th><th>复投新单15天</th><th>未配对单数</th>" +
+        "<th>✅ 已赎回本金(分母)</th><th>15天赎回</th><th>赎回单数</th><th>🔁 已复投本金</th><th>复投率</th><th>💵 资金净额</th>" +
+        "<th>📤 仅解押本金</th><th>仅解押单数</th><th>⏳ 到期未处理</th>" +
+        "<th>⬆ 升级金额</th><th>⬆ 升级率</th><th>复投新单30天</th><th>复投新单15天</th>" +
         "</tr></thead><tbody>" + (shown.length ? shown.map(x => {
             const st = x.st, du = x.du;
+            const net = du.netAmt || 0;
             return "<tr" + (SELECTED_DAY && SELECTED_DAY.ts === x.t ? ' style="outline:2px solid #ffd43b;outline-offset:-2px;"' : "") + ">" +
                 '<td data-label="日期"><b>' + bucketLabel(x.t, c.gran, true) + "</b></td>" +
                 '<td data-label="当日新增质押">' + A(st.total) + "</td>" +
                 '<td data-label="15天新增" style="color:#4a90e2;">' + (st.d15 > 0 ? fmt(st.d15) : '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="30天新增" style="color:#7e57c2;">' + (st.d30 > 0 ? fmt(st.d30) : '<span class="mdash">-</span>') + "</td>" +
-                '<td data-label="到期解押金额">' + A(du.dueAmt) + "</td>" +
-                '<td data-label="✅ 已解押金额(分母)" style="color:#9ad;font-weight:bold;">' + A(du.unstakedAmt) + "</td>" +
-                '<td data-label="15天到期" style="color:#4a90e2;">' + (du.due15 > 0 ? fmt(du.due15) : '<span class="mdash">-</span>') + "</td>" +
-                '<td data-label="到期单数">' + (du.dueCnt || '<span class="mdash">-</span>') + "</td>" +
+                '<td data-label="✅ 已赎回本金(分母)" style="color:#9ad;font-weight:bold;">' + A(du.unstakedAmt) + "</td>" +
+                '<td data-label="15天赎回" style="color:#4a90e2;">' + (du.unstaked15 > 0 ? fmt(du.unstaked15) : '<span class="mdash">-</span>') + "</td>" +
+                '<td data-label="赎回单数">' + (du.dueCnt || '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="🔁 已复投本金" style="color:#ba68c8;font-weight:bold;">' + A(du.reAmt) + "</td>" +
                 '<td data-label="复投率" style="color:#ffb84d;font-weight:bold;">' + (du.unstakedAmt > 0 ? du.restakeRate.toFixed(2) + "%" : '<span class="mdash">-</span>') + "</td>" +
+                '<td data-label="💵 资金净额" style="color:' + (net >= 0 ? "#51cf66" : "#ff6b6b") + ';font-weight:bold;">' +
+                (net !== 0 ? (net >= 0 ? "+" : "") + fmt(net) : '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="📤 仅解押本金" style="color:#ff6b6b;">' + A(du.wdAmt) + "</td>" +
                 '<td data-label="仅解押单数">' + (du.wdCnt || '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="⏳ 到期未处理">' + A(du.pendAmt) + "</td>" +
                 '<td data-label="⬆ 升级金额" style="color:#51cf66;font-weight:bold;">' + A(du.upAmt) + "</td>" +
                 '<td data-label="⬆ 升级率" style="color:#51cf66;font-weight:bold;">' + (du.unstaked15 > 0 ? du.upRate15.toFixed(2) + "%" : '<span class="mdash">-</span>') + "</td>" +
-                '<td data-label="升级人数">' + (du.upUsers || '<span class="mdash">-</span>') + "</td>" +
-                '<td data-label="升级单数">' + (du.upOrders || '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="复投新单30天">' + A(du.new30) + "</td>" +
-                '<td data-label="复投新单15天">' + A(du.new15) + "</td>" +
-                '<td data-label="未配对单数">' + (du.unmatched || '<span class="mdash">-</span>') + "</td></tr>";
-        }).join("") : '<tr><td colspan="20" class="empty-state">该范围内没有数据</td></tr>') +
+                '<td data-label="复投新单15天">' + A(du.new15) + "</td></tr>";
+        }).join("") : '<tr><td colspan="17" class="empty-state">该范围内没有数据</td></tr>') +
         '</tbody><tfoot><tr class="sum-row">' +
         '<td data-label="合计">' + c.rangeTxt + "合计</td>" +
         '<td>' + fmt(sS.total) + "</td><td>" + fmt(sS.d15) + "</td><td>" + fmt(sS.d30) + "</td>" +
-        '<td>' + fmt(sD.dueAmt) + "</td>" + '<td style="color:#9ad;">' + fmt(sD.unstakedAmt) + "</td><td>" +
-        fmt(sD.due15) + "</td><td>" + fmt(sD.dueCnt) + "</td>" +
+        '<td style="color:#9ad;">' + fmt(sD.unstakedAmt) + "</td><td>" + fmt(sD.unstaked15) + "</td><td>" + fmt(sD.dueCnt) + "</td>" +
         '<td style="color:#ba68c8;">' + fmt(sD.reAmt) + "</td>" +
         '<td style="color:#ffb84d;font-weight:bold;">' + sD.restakeRate.toFixed(2) + "%</td>" +
+        '<td style="color:' + (sD.netAmt >= 0 ? "#51cf66" : "#ff6b6b") + ';font-weight:bold;">' +
+        (sD.netAmt >= 0 ? "+" : "") + fmt(sD.netAmt) + "</td>" +
         '<td>' + fmt(sD.wdAmt) + "</td><td>" + fmt(sD.wdCnt) + "</td><td>" + fmt(sD.pendAmt) + "</td>" +
         '<td style="color:#51cf66;">' + fmt(sD.upAmt) + '</td><td style="color:#51cf66;font-weight:bold;">' + upRate15.toFixed(2) + "%</td><td>" +
-        fmt(sD.upUsers) + "</td><td>" + fmt(sD.upOrders) + "</td><td>" +
-        fmt(sD.new30) + "</td><td>" + fmt(sD.new15) + "</td><td>" + fmt(sD.unmatched) + "</td></tr></tfoot></table></div>";
+        fmt(sD.new30) + "</td><td>" + fmt(sD.new15) + "</td></tr></tfoot></table></div>";
 }
 
 function exportRestakeDaily() {
@@ -4530,6 +4778,7 @@ function emptyMaturityBucket(ts, gran) {
     return { ts: ts, date: bucketLabel(ts, gran, true), label: bucketLabel(ts, gran, false),
         dueAmt: 0, due15: 0, due30: 0, dueCnt: 0, unstakedAmt: 0, unstaked15: 0,
         reAmt: 0, reCnt: 0, wdAmt: 0, wdCnt: 0, pendAmt: 0, pendCnt: 0,
+        inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, netAmt: 0,
         upOrders: 0, upAmt: 0, new15: 0, new15Cnt: 0, new30: 0, new30Cnt: 0, unmatched: 0,
         restakeRate: 0, withdrawRate: 0, pendingRate: 0,
         dueUsers: 0, reUsers: 0, wdUsers: 0, upUsers: 0,
@@ -4541,37 +4790,60 @@ function buildMaturityBuckets(rangeDays, gran, period, includeFuture) {
     const now = Math.floor(Date.now() / 1000);
     const fromTs = Math.max(OPEN_TS, rangeDays > 0 ? now - rangeDays * 86400 : OPEN_TS);
     const map = new Map();
+    const ensure = ts => {
+        const b = bucketStartTs(ts, gran);
+        if (!map.has(b)) map.set(b, emptyMaturityBucket(b, gran));
+        return map.get(b);
+    };
+    const inRange = ts => ts >= fromTs && (includeFuture || ts <= now);
+    const periodOk = o => !(period === "15" && o.periodDays !== 15) && !(period === "30" && o.periodDays !== 30);
     ALL_ORDERS.forEach(o => {
         if (!o.stakeTs) return;
-        if (period === "15" && o.periodDays !== 15) return;
-        if (period === "30" && o.periodDays !== 30) return;
-        const mat = maturityOf(o);
-        if (mat < fromTs || (!includeFuture && mat > now)) return;
-        const b = bucketStartTs(mat, gran);
-        if (!map.has(b)) map.set(b, emptyMaturityBucket(b, gran));
-        const r = map.get(b), wa = wKey(o), amt = o.amount;
-        r.dueAmt += amt; r.dueCnt++;
-        if (wa) r.dueSet.add(wa);
-        if (o.periodDays === 15) r.due15 += amt; else r.due30 += amt;
-        if (o.hasRestake || o.unstaked) {
-            r.unstakedAmt += amt;
-            if (o.periodDays === 15) r.unstaked15 += amt;
-        }
-        if (o.hasRestake) {
-            r.reAmt += amt; r.reCnt++;
-            if (wa) r.reSet.add(wa);
-            const np = o.restakeNewPeriod;
-            if (np === 30) { r.new30 += (o.restakeNewAmt || amt); r.new30Cnt++; }
-            else if (np === 15) { r.new15 += (o.restakeNewAmt || amt); r.new15Cnt++; }
-            else r.unmatched++;
-            if (o.upgraded) {
-                r.upOrders++; r.upAmt += amt;
-                if (wa) r.upSet.add(wa);
+        const wa = wKey(o), amt = Number(o.amount) || 0;
+        // 1) 实际赎回：按赎回日归因（复投率分母）
+        if (o.unstaked && Number(o.unstakeTs) > 0 && periodOk(o)) {
+            const ut = Number(o.unstakeTs);
+            if (inRange(ut)) {
+                const r = ensure(ut);
+                r.dueAmt += amt; r.dueCnt++;
+                if (wa) r.dueSet.add(wa);
+                r.unstakedAmt += amt;
+                if (o.periodDays === 15) { r.due15 += amt; r.unstaked15 += amt; } else r.due30 += amt;
+                if (o.hasRestake) {
+                    if (wa) r.reSet.add(wa);
+                    if (o.upgraded) { r.upOrders++; r.upAmt += amt; if (wa) r.upSet.add(wa); }
+                } else {
+                    r.wdAmt += amt; r.wdCnt++; if (wa) r.wdSet.add(wa);
+                }
             }
-        } else if (o.unstaked) {
-            r.wdAmt += amt; r.wdCnt++;
-            if (wa) r.wdSet.add(wa);
-        } else { r.pendAmt += amt; r.pendCnt++; }
+        }
+        // 2) 实际复投新单：按新单质押日归因（复投率分子）
+        if (isReinvestNew(o) && periodOk(o)) {
+            const st = Number(o.stakeTs);
+            if (inRange(st)) {
+                const r = ensure(st);
+                r.reAmt += amt; r.reCnt++;
+                if (wa) r.reSet.add(wa);
+                if (o.periodDays === 30) { r.new30 += amt; r.new30Cnt++; }
+                else { r.new15 += amt; r.new15Cnt++; }
+            }
+        }
+        // 3) 到期未处理：按到期日归因
+        if (!o.unstaked && !o.hasRestake && periodOk(o)) {
+            const mat = maturityOf(o);
+            if (mat <= now && mat >= fromTs) { const r = ensure(mat); r.pendAmt += amt; r.pendCnt++; }
+        }
+        // 4) 现金流：入金按质押日、出金按赎回日（本金+收益），不做周期筛选
+        const st = Number(o.stakeTs);
+        if (st > 0 && st >= fromTs && (includeFuture || st <= now)) {
+            const r = ensure(st); r.inAmt += amt; r.inCnt++;
+        }
+        if (o.unstaked && Number(o.unstakeTs) > 0) {
+            const ut = Number(o.unstakeTs);
+            if (ut >= fromTs && (includeFuture || ut <= now)) {
+                const r = ensure(ut); r.outAmt += amt + (Number(o.profitUSDT) || 0); r.outCnt++;
+            }
+        }
     });
     
     let start = bucketStartTs(fromTs, gran);
@@ -4596,6 +4868,7 @@ function buildMaturityBuckets(rangeDays, gran, period, includeFuture) {
         r.upAmtRate = r.reAmt > 0 ? r.upAmt / r.reAmt * 100 : 0;
         r.upOrderRate = r.reCnt > 0 ? r.upOrders / r.reCnt * 100 : 0;
         r.upRate15 = r.unstaked15 > 0 ? r.upAmt / r.unstaked15 * 100 : 0;
+        r.netAmt = r.inAmt - r.outAmt;
         r.dueSet.forEach(a => gDue.add(a)); r.reSet.forEach(a => gRe.add(a));
         r.wdSet.forEach(a => gWd.add(a)); r.upSet.forEach(a => gUp.add(a));
     });
@@ -4605,15 +4878,18 @@ function buildMaturityBuckets(rangeDays, gran, period, includeFuture) {
 function sumMaturity(rows) {
     const s = { dueAmt: 0, due15: 0, due30: 0, dueCnt: 0, unstakedAmt: 0, unstaked15: 0,
         reAmt: 0, reCnt: 0, wdAmt: 0, wdCnt: 0, pendAmt: 0, pendCnt: 0,
+        inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, netAmt: 0,
         upOrders: 0, upAmt: 0, new15: 0, new15Cnt: 0, new30: 0, new30Cnt: 0, unmatched: 0,
         restakeRate: 0, withdrawRate: 0, pendingRate: 0,
         dueUsers: 0, reUsers: 0, wdUsers: 0, upUsers: 0,
         upUserRate: 0, upDueRate: 0, upAmtRate: 0, upOrderRate: 0, upRate15: 0 };
     rows.forEach(r => {
         ["dueAmt", "due15", "due30", "dueCnt", "unstakedAmt", "unstaked15",
-            "reAmt", "reCnt", "wdAmt", "wdCnt", "pendAmt", "pendCnt", "upOrders", "upAmt",
+            "reAmt", "reCnt", "wdAmt", "wdCnt", "pendAmt", "pendCnt",
+            "inAmt", "inCnt", "outAmt", "outCnt", "upOrders", "upAmt",
             "new15", "new15Cnt", "new30", "new30Cnt", "unmatched"].forEach(k => { s[k] += r[k]; });
     });
+    s.netAmt = s.inAmt - s.outAmt;
     s.dueUsers = rows.gDue ? rows.gDue.size : 0;
     s.reUsers = rows.gRe ? rows.gRe.size : 0;
     s.wdUsers = rows.gWd ? rows.gWd.size : 0;
@@ -4649,32 +4925,29 @@ function exportBatch() {
     const zS = emptyBucket(0, c.gran), zD = emptyMaturityBucket(0, c.gran);
     const head = ["日期（" + g.name + "）", "时段起始时间戳",
         "当日新增质押UUSD(按质押日)", "15天新增UUSD", "30天新增UUSD", "新增单数",
-        "到期解押金额UUSD(按到期日)", "✅已解押金额UUSD(复投分母)", "15天到期UUSD", "30天到期UUSD", "到期单数", "到期人数",
-        "已复投本金UUSD", "复投单数", "复投人数", "复投率%(已复投÷已解押金额)", "到期未处理占到期总额%",
-        "仅解押本金UUSD", "仅解押单数", "仅解押占已解押%", "到期未处理UUSD", "到期未处理单数",
-        "⬆升级金额UUSD", "⬆升级率%(升级金额÷15天已解押金额)", "15天已解押金额UUSD",
-        "⬆升级人数", "升级人数占复投人数%", "升级人数占到期人数%",
-        "升级单数", "升级金额占复投本金%", "升级单数占复投单%",
-        "复投新单30天UUSD", "复投新单15天UUSD", "未配对单数"];
+        "已赎回本金UUSD(按实际赎回日)", "15天赎回UUSD", "30天赎回UUSD", "赎回单数", "赎回人数",
+        "已复投本金UUSD(按复投日)", "复投单数", "复投人数", "复投率%(已复投÷已赎回本金)", "资金净额UUSD(入金-出金)", "到期未处理占已赎回%",
+        "仅解押本金UUSD", "仅解押单数", "仅解押占已赎回%", "到期未处理UUSD", "到期未处理单数",
+        "⬆升级金额UUSD", "⬆升级率%(升级金额÷15天已赎回本金)", "15天已赎回本金UUSD",
+        "⬆升级人数", "升级人数占复投人数%", "升级人数占赎回人数%",
+        "复投新单30天UUSD", "复投新单15天UUSD"];
     const line = (ts, st, du) => {
         return [bucketLabel(ts, c.gran, true), ts, st.total.toFixed(2), st.d15.toFixed(2), st.d30.toFixed(2), st.cnt,
-            du.dueAmt.toFixed(2), du.unstakedAmt.toFixed(2), du.due15.toFixed(2), du.due30.toFixed(2), du.dueCnt, du.dueUsers,
-            du.reAmt.toFixed(2), du.reCnt, du.reUsers, du.restakeRate.toFixed(2), du.pendingRate.toFixed(2),
+            du.unstakedAmt.toFixed(2), du.due15.toFixed(2), du.due30.toFixed(2), du.dueCnt, du.dueUsers,
+            du.reAmt.toFixed(2), du.reCnt, du.reUsers, du.restakeRate.toFixed(2), du.netAmt.toFixed(2), du.pendingRate.toFixed(2),
             du.wdAmt.toFixed(2), du.wdCnt, du.withdrawRate.toFixed(2), du.pendAmt.toFixed(2), du.pendCnt,
             du.upAmt.toFixed(2), du.upRate15.toFixed(2), du.unstaked15.toFixed(2),
             du.upUsers, du.upUserRate.toFixed(2), du.upDueRate.toFixed(2),
-            du.upOrders, du.upAmtRate.toFixed(2), du.upOrderRate.toFixed(2),
-            du.new30.toFixed(2), du.new15.toFixed(2), du.unmatched];
+            du.new30.toFixed(2), du.new15.toFixed(2)];
     };
     const data = [head].concat(allTs.map(ts => line(ts, sMap.get(ts) || zS, dMap.get(ts) || zD)));
     data.push(["合计", "", sS.total.toFixed(2), sS.d15.toFixed(2), sS.d30.toFixed(2), sS.cnt,
-        sD.dueAmt.toFixed(2), sD.unstakedAmt.toFixed(2), sD.due15.toFixed(2), sD.due30.toFixed(2), sD.dueCnt, sD.dueUsers,
-        sD.reAmt.toFixed(2), sD.reCnt, sD.reUsers, sD.restakeRate.toFixed(2), sD.pendingRate.toFixed(2),
+        sD.unstakedAmt.toFixed(2), sD.due15.toFixed(2), sD.due30.toFixed(2), sD.dueCnt, sD.dueUsers,
+        sD.reAmt.toFixed(2), sD.reCnt, sD.reUsers, sD.restakeRate.toFixed(2), sD.netAmt.toFixed(2), sD.pendingRate.toFixed(2),
         sD.wdAmt.toFixed(2), sD.wdCnt, sD.withdrawRate.toFixed(2), sD.pendAmt.toFixed(2), sD.pendCnt,
         sD.upAmt.toFixed(2), sD.upRate15.toFixed(2), sD.unstaked15.toFixed(2),
         sD.upUsers, sD.upUserRate.toFixed(2), sD.upDueRate.toFixed(2),
-        sD.upOrders, sD.upAmtRate.toFixed(2), sD.upOrderRate.toFixed(2),
-        sD.new30.toFixed(2), sD.new15.toFixed(2), sD.unmatched]);
+        sD.new30.toFixed(2), sD.new15.toFixed(2)]);
     const pTag = c.period === "all" ? "全部周期" : c.period + "天原单";
     downloadCSV("ANG质押与到期复投明细_" + (c.range > 0 ? "近" + c.range + "天_" : "全部_") + pTag + "_" +
         g.tag + "_" + formatDate(new Date()) + ".csv", data);
@@ -5278,7 +5551,7 @@ function renderAll(rebuild) {
         WALLETS.forEach(w => { w.remark = remarkOf(w.addr); });
         ALL_ORDERS.forEach(o => { o.remark = remarkOf(o.wallet); });
     }
-    renderRisk(); renderStats(); renderCheck(); renderCharts(); renderForecast(); renderForecastDaily(); renderMain(); renderLpFuse(); renderHomeKpis(); renderWhitelistPage();
+    renderRisk(); renderStats(); renderCheck(); renderCharts(); renderForecast(); renderForecastDaily(); renderMain(); renderLpFuse(); renderHomeKpis(); renderWhitelistPage(); renderCashflowPage();
     rankPageIdx = 0; orderPageIdx = 0; overduePageIdx = 0;
     renderRankTable(); renderOrderTable(); renderRedeemTable(); renderOverdueTable();
 }
@@ -5391,7 +5664,7 @@ window.ANG_DASH = {
         var now = Math.floor(Date.now() / 1000);
         var amount = num(r.amount);
         var profit = num(r.profit);
-        var redeemedAt = num(r.redeemedAt || r.unstakeTs || r.unstakeTime);
+        var redeemedAt = num(r.redeemedAt || r.unstakeTs || r.unstakeTime || r.redeemTime || r.unlockTime);
         // 已赎回订单：赎回 48 小时后，剩余收益按周期天数（15/30 天）线性燃烧；未赎回不燃烧
         var burnStart = 0, burnEnd = 0, burnPct = 0, remainProfit = profit;
         if (isRedeemed && redeemedAt > 0) {
@@ -5410,6 +5683,7 @@ window.ANG_DASH = {
             remark: r.remark || r.note || '',
             orderId: String(r.orderId != null ? r.orderId : (r.id != null ? r.id : i)),
             index: num(r.index),
+            prevOrderId: num(r.previousOrderId || r.prevOrderId || r.reinvestedFrom),
             amount: amount,
             periodDays: periodDays,
             stakeTs: stakeTs,
