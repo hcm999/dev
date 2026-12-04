@@ -723,6 +723,9 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
 
 <div class="home-title active" data-page="home"><span>📂 详细数据</span></div>
 <div class="quick-grid active" data-page="home">
+    <div class="quick-card" onclick="switchPage('cashflow')"><span class="qi">📊</span>
+        <div class="qt">每日进出账</div>
+        <span class="qgo">查看资金流 →</span></div>
     <div class="quick-card" onclick="switchPage('stake')"><span class="qi">📊</span>
         <div class="qt">质押情况</div>
         <span class="qgo">查看质押情况 →</span></div>
@@ -3533,7 +3536,7 @@ function renderCharts() {
             xAxis: { type: "category", data: rCats, boundaryGap: false,
                 axisLabel: { color: "#fff", fontSize: m ? 9 : 11, rotate: m ? 45 : 0, interval: m ? 2 : 0 },
                 axisLine: { lineStyle: { color: "#666" } } },
-            yAxis: { type: "value", name: "复投率 %", min: 0, max: 120,
+            yAxis: { type: "value", name: "复投率 %", min: 0, max: 130,
                 nameTextStyle: { color: "#ffb84d", fontSize: m ? 10 : 12 },
                 axisLabel: { color: "#ffb84d", fontSize: m ? 9 : 11, formatter: "{value}%" },
                 splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } },
