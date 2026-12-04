@@ -27,7 +27,7 @@ select, input[type=number], input[type=text] { background: rgba(255,255,255,0.15
 option { color: #222; }
 .field { display: flex; align-items: center; gap: 5px; font-size: 12px; color: rgba(255,255,255,0.8); }
 
-.input-panel { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 18px; padding: 16px 18px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
+.input-panel { background: rgba(255,255,255,0.1); border-radius: 18px; padding: 16px 18px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
 .input-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
 .input-head .t { font-size: 15px; font-weight: bold; }
 .input-head .hint { font-size: 12px; color: rgba(255,255,255,0.6); line-height: 1.6; }
@@ -45,7 +45,7 @@ option { color: #222; }
 .risk-banner { border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; font-size: 13px; line-height: 1.8; border: 1px solid #ff6b6b; background: rgba(255,80,80,0.18); }
 .risk-banner.warn { border-color: #ff9800; background: rgba(255,152,0,0.16); }
 
-.progress-panel { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 18px; padding: 16px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
+.progress-panel { background: rgba(255,255,255,0.1); border-radius: 18px; padding: 16px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
 .progress-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 13px; }
 .progress-head .big { font-size: 16px; font-weight: bold; color: #51cf66; }
 .bar-wrap { height: 14px; background: rgba(0,0,0,0.4); border-radius: 10px; overflow: hidden; }
@@ -73,7 +73,7 @@ option { color: #222; }
 .log-toggle { cursor: pointer; color: #4a90e2; font-size: 12px; text-decoration: underline; }
 
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 12px; margin-bottom: 18px; }
-.stat-card { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 14px; padding: 14px; text-align: center; border: 1px solid rgba(255,255,255,0.2); }
+.stat-card { background: rgba(255,255,255,0.1); border-radius: 14px; padding: 14px; text-align: center; border: 1px solid rgba(255,255,255,0.2); }
 .stat-card.hl { border-color: #ffb84d; box-shadow: 0 0 0 1px rgba(255,184,77,0.4) inset; }
 .stat-card.danger { border-color: #ff6b6b; box-shadow: 0 0 0 1px rgba(255,107,107,0.4) inset; }
 .stat-value { font-size: 23px; font-weight: bold; color: #fff; font-variant-numeric: tabular-nums; }
@@ -83,7 +83,7 @@ option { color: #222; }
 .check-ok { color: #51cf66; font-weight: bold; } .check-bad { color: #ff6b6b; font-weight: bold; } .check-warn { color: #ffb84d; }
 
 .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
-.chart-card, .timeline-section, .wallet-section { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 18px; padding: 16px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
+.chart-card, .timeline-section, .wallet-section { background: rgba(255,255,255,0.1); border-radius: 18px; padding: 16px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 18px; }
 .chart-title { color: #fff; font-size: 15px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.2); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .chart-container { height: 320px; width: 100%; }
 .timeline-chart { height: 440px; width: 100%; }
@@ -294,7 +294,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
 .section-title { font-size:14px; }
 [data-page]:not(.active) { display:none !important; }
 .nav-bar { position:sticky; top:0; z-index:60; display:flex; gap:6px; flex-wrap:nowrap; overflow-x:auto;
-    padding:8px 10px; margin-bottom:18px; background:rgba(12,18,34,.90); backdrop-filter:blur(14px);
+    padding:8px 10px; margin-bottom:18px; background:rgba(12,18,34,.96);
     border:1px solid rgba(255,255,255,.16); border-radius:14px; scrollbar-width:thin; }
 .nav-btn { flex:0 0 auto; padding:8px 14px; border-radius:20px; border:1px solid transparent;
     background:rgba(255,255,255,.08); color:#dbe5f5; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
@@ -516,20 +516,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
             radial-gradient(900px 420px at 12% -6%, rgba(74,144,226,.22), transparent 60%),
             radial-gradient(700px 380px at 92% 4%, rgba(81,207,102,.13), transparent 62%);
     }
-    body::before {
-        content:""; position:fixed; inset:-30%; z-index:-1; pointer-events:none; opacity:.75;
-        background-image:
-            radial-gradient(1.5px 1.5px at 23px 37px, rgba(255,255,255,.60), transparent 70%),
-            radial-gradient(1.2px 1.2px at 130px 92px, rgba(160,200,255,.55), transparent 70%),
-            radial-gradient(1.8px 1.8px at 210px 168px, rgba(255,255,255,.40), transparent 70%),
-            radial-gradient(1.2px 1.2px at 78px 208px, rgba(130,230,180,.45), transparent 70%);
-        background-size: 260px 260px;
-        animation: starDrift 90s linear infinite;
-    }
-    @keyframes starDrift {
-        from { transform:translate3d(0,0,0); }
-        to   { transform:translate3d(-120px,-180px,0); }
-    }
+    /* 移除全屏动态星尘伪元素：部分手机浏览器会因 fixed 伪元素 + 半透明层产生整页蒙版感 */
     .header h1 {
         background: linear-gradient(90deg,#8fd6ff,#9effc7 50%,#8fb6ff);
         -webkit-background-clip:text; background-clip:text; color:transparent;
@@ -3128,7 +3115,7 @@ function aggregateCtxDay(x, win) {
     const sKeys = ["total", "cnt", "d15", "d30", "f15", "f30", "restake", "rcnt", "upOrders", "upAmt"];
     const dKeys = ["dueAmt", "due15", "due30", "dueCnt", "unstakedAmt", "unstaked15",
         "reAmt", "reCnt", "wdAmt", "wdCnt", "pendAmt", "pendCnt",
-        "inAmt", "inCnt", "outAmt", "outCnt", "upOrders", "upAmt",
+        "inAmt", "inCnt", "outAmt", "outCnt", "profitAmt", "upOrders", "upAmt",
         "new15", "new15Cnt", "new30", "new30Cnt", "unmatched"];
     for (let i = 0; i < x.allTs.length; i++) {
         const ts = x.allTs[i];
@@ -4498,7 +4485,7 @@ function renderCashflowPage() {
                     "</b> UUSD（" + d.outCnt + " 笔）<br/>资金净额: <b style='color:" + (n >= 0 ? "#51cf66" : "#ff6b6b") + ";'>" +
                     (n >= 0 ? "+" : "") + fmt(n, 2) + "</b> UUSD<br/>本金复投: " + fmt(d.reinvest, 2) + " UUSD（" + d.reinvestCnt + " 笔）";
             } },
-            legend: { type: "scroll", top: 0, data: ["实际入金", "实际出金", "资金净额"], textStyle: { color: "#fff", fontSize: isM() ? 9 : 11 } },
+            legend: { type: "scroll", top: 0, data: ["实际入金", "实际出金", "本金复投", "资金净额"], textStyle: { color: "#fff", fontSize: isM() ? 9 : 11 } },
             grid: { left: 8, right: 8, bottom: 48, top: 36, containLabel: true },
             xAxis: { type: "category", data: r.rows.map(x => bucketLabel(x.ts, "day", false)),
                 axisLabel: { color: "#fff", fontSize: isM() ? 9 : 11, rotate: 45 }, axisLine: { lineStyle: { color: "#666" } } },
@@ -4508,6 +4495,7 @@ function renderCashflowPage() {
             series: [
                 { name: "实际入金", type: "bar", data: r.rows.map(x => Number(x.d.in.toFixed(2))), itemStyle: { color: "#51cf66" }, barMaxWidth: 28 },
                 { name: "实际出金", type: "bar", data: r.rows.map(x => Number(x.d.out.toFixed(2))), itemStyle: { color: "#ff6b6b" }, barMaxWidth: 28 },
+                { name: "本金复投", type: "bar", data: r.rows.map(x => Number(x.d.reinvest.toFixed(2))), itemStyle: { color: "#ba68c8" }, barMaxWidth: 28 },
                 { name: "资金净额", type: "line", data: r.rows.map(x => Number((x.d.in - x.d.out).toFixed(2))), smooth: true,
                   symbol: "circle", lineStyle: { color: "#ffb84d", width: 2.5 }, itemStyle: { color: "#ffb84d" }, z: 5 }
             ]
@@ -4525,16 +4513,16 @@ function renderCashflowPage() {
     const A = v => v > 0 ? '<span class="amount-number">' + fmt(v, 2) + "</span>" : '<span class="mdash">-</span>';
     body.innerHTML = r.rows.slice().reverse().map(x => {
         const d = x.d, n = d.in - d.out, rt = d.redeemPrincipal > 0 ? d.reinvest / d.redeemPrincipal * 100 : 0;
-        return "<tr><td><b>" + bucketLabel(x.ts, "day", true) + "</b></td>" +
-            '<td style="color:#51cf66;font-weight:bold;">' + A(d.in) + "</td>" +
-            "<td>" + (d.inCnt || '<span class="mdash">-</span>') + "</td>" +
-            "<td>" + A(d.redeemPrincipal) + "</td>" +
-            "<td>" + A(d.reward) + "</td>" +
-            '<td style="color:#ff6b6b;font-weight:bold;">' + A(d.out) + "</td>" +
-            '<td style="color:' + (n >= 0 ? "#51cf66" : "#ff6b6b") + ';font-weight:bold;">' +
+        return '<tr><td data-label="日期"><b>' + bucketLabel(x.ts, "day", true) + "</b></td>" +
+            '<td data-label="实际入金" style="color:#51cf66;font-weight:bold;">' + A(d.in) + "</td>" +
+            '<td data-label="入金笔数">' + (d.inCnt || '<span class="mdash">-</span>') + "</td>" +
+            '<td data-label="赎回本金">' + A(d.redeemPrincipal) + "</td>" +
+            '<td data-label="收益领取">' + A(d.reward) + "</td>" +
+            '<td data-label="实际出金" style="color:#ff6b6b;font-weight:bold;">' + A(d.out) + "</td>" +
+            '<td data-label="资金净额" style="color:' + (n >= 0 ? "#51cf66" : "#ff6b6b") + ';font-weight:bold;">' +
             (n !== 0 ? (n >= 0 ? "+" : "") + fmt(n, 2) : '<span class="mdash">-</span>') + "</td>" +
-            "<td>" + A(d.reinvest) + "</td>" +
-            "<td>" + (rt > 0 ? rt.toFixed(2) + "%" : '<span class="mdash">-</span>') + "</td></tr>";
+            '<td data-label="本金复投">' + A(d.reinvest) + "</td>" +
+            '<td data-label="复投率">' + (rt > 0 ? rt.toFixed(2) + "%" : '<span class="mdash">-</span>') + "</td></tr>";
     }).join("") || '<tr><td colspan="9" class="empty-state">暂无数据</td></tr>';
 }
 function exportCashflowCsv() {
@@ -4587,7 +4575,7 @@ function applyDaySelection() {
         " · 新增质押 " + fmt(st.total) + " UUSD · 已赎回本金 " + fmt(du.unstakedAmt) + " UUSD · 复投率 " +
         du.restakeRate.toFixed(2) + "%（按实际赎回/复投日）· 当日资金净额 " + netTxt;
     renderKpiCards(st, du, label, true, win);
-    $("mixTitle").innerHTML = "📊 " + x.g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 实际赎回本金 · 线=复投率(复投新单÷实际赎回本金)（右轴）· " +
+    $("mixTitle").innerHTML = "📊 " + x.g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 实际出金(本金+利润) + 资金净额 · 线=复投率(复投新单÷实际赎回本金)（右轴）· " +
         (SELECTED_DAY ? "所选时段" : "当天") + "复投率 <b style=\"color:#ffb84d;\">" + du.restakeRate.toFixed(2) + "%</b>";
     renderStats();
     const cm = CH.dailyMixChart;
@@ -4611,7 +4599,7 @@ function renderMainInner() {
     const boundary = c.gran === "day" ? "本地 00:00" : (c.gran === "h12" ? "00:00 / 12:00" :
         (c.gran === "h4" ? "00 / 04 / 08 / 12 / 16 / 20 点" : "每个整点"));
 
-    $("mixTitle").innerHTML = "📊 " + g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 实际赎回本金 · 线=复投率(复投新单÷实际赎回本金)（右轴）";
+    $("mixTitle").innerHTML = "📊 " + g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 实际出金(本金+利润) + 资金净额 · 线=复投率(复投新单÷实际赎回本金)（右轴）";
     $("exportBatchBtn").innerHTML = "⬇ 导出" + (c.gran === "day" ? "每日" : g.name) + "明细 CSV（含质押与赎回）";
     $("granHint").innerHTML = "";
 
@@ -4676,6 +4664,8 @@ function renderMainInner() {
             "</b> UUSD / " + st.cnt + " 单（15天 " + fmt(st.d15) + " / 30天 " + fmt(st.d30) + "）<br/>";
         t += "<span style='color:#9f9;'>【按实际赎回日】</span>实际赎回本金 <b style='color:#26c6da;font-size:13px;'>" + fmt(du.unstakedAmt) +
             "</b> UUSD / " + du.dueCnt + " 单 / " + du.dueUsers + " 人（15天 " + fmt(du.due15) + " / 30天 " + fmt(du.due30) + "）<br/>";
+        t += "💸 图中实际出金柱 = 实际赎回本金 <b style='color:#26c6da;'>" + fmt(du.unstakedAmt) + "</b> + 赎回利润 <b style='color:#ff6b6b;'>" +
+            fmt(du.profitAmt || 0) + "</b> = <b style='color:#fff;'>" + fmt(du.unstakedAmt + (du.profitAmt || 0)) + "</b> UUSD<br/>";
         t += "✅ <b>当日实际赎回本金（分母）</b> <b style='color:#fff;font-size:13px;'>" + fmt(du.unstakedAmt) +
             "</b> UUSD = 已复投 " + fmt(du.reAmt) + " + 仅解押 " + fmt(du.wdAmt) + "<br/>";
         t += "💵 <b>资金净额</b> <b style='color:" + (du.netAmt >= 0 ? "#51cf66" : "#ff6b6b") + ";font-size:13px;'>" +
@@ -4700,7 +4690,7 @@ function renderMainInner() {
         cm.setOption({
             tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: mainTip },
             legend: { type: "scroll", top: 0, itemWidth: m ? 11 : 16, itemGap: m ? 8 : 16,
-                data: ["15天新增质押", "30天新增质押", "实际赎回本金", "复投率(÷实际赎回本金)"],
+                data: ["15天新增质押", "30天新增质押", "实际赎回本金", "赎回利润", "资金净额", "复投率(÷实际赎回本金)"],
                 textStyle: { color: "#fff", fontSize: m ? 9 : 11 } },
             grid: { left: 8, right: m ? 12 : 58, bottom: 58, top: m ? 48 : 38, containLabel: true },
             dataZoom: mkZoom(allTs.length, c.gran),
@@ -4712,9 +4702,18 @@ function renderMainInner() {
                 { name: "30天新增质押", type: "bar", stack: "stake", data: S.map(r => Number(r.d30.toFixed(2))),
                   itemStyle: { color: "#7e57c2", borderRadius: [4, 4, 0, 0] }, emphasis: emph, barMaxWidth: m ? 20 : 38 },
                 { name: "实际赎回本金", type: "bar", stack: "due", data: D.map(r => Number(r.dueAmt.toFixed(2))),
-                  itemStyle: { color: "#26c6da", borderRadius: [4, 4, 0, 0] }, emphasis: emph, barMaxWidth: m ? 20 : 38,
-                  label: { show: !m && allTs.length <= 40, position: "top", color: "#7de3f4", fontSize: 10,
-                    formatter: p => p.value > 0 ? fmt(p.value) : "" } },
+                  itemStyle: { color: "#26c6da" }, emphasis: emph, barMaxWidth: m ? 20 : 38 },
+                { name: "赎回利润", type: "bar", stack: "due", data: D.map(r => Number((r.profitAmt || 0).toFixed(2))),
+                  itemStyle: { color: "#ff6b6b", borderRadius: [4, 4, 0, 0] }, emphasis: emph, barMaxWidth: m ? 20 : 38,
+                  label: { show: !m && allTs.length <= 40, position: "top", color: "#ffb3b3", fontSize: 10,
+                    formatter: p => {
+                        const row = D[p.dataIndex];
+                        const total = row ? row.dueAmt + (row.profitAmt || 0) : 0;
+                        return total > 0 ? fmt(total) : "";
+                    } } },
+                { name: "资金净额", type: "bar", data: D.map(r => Number((r.netAmt || 0).toFixed(2))),
+                  itemStyle: { color: p => Number(p.value) >= 0 ? "#51cf66" : "#ff6b6b", borderRadius: 3 },
+                  emphasis: emph, barMaxWidth: m ? 14 : 22 },
                 { name: "复投率(÷实际赎回本金)", type: "line", yAxisIndex: 1, data: D.map(r => Number(r.restakeRate.toFixed(2))),
                   smooth: true, symbol: "circle", symbolSize: 6, connectNulls: true,
                   lineStyle: { color: "#ffb84d", width: 2.5 }, itemStyle: { color: "#ffb84d" }, z: 5,
@@ -4816,7 +4815,7 @@ function emptyMaturityBucket(ts, gran) {
     return { ts: ts, date: bucketLabel(ts, gran, true), label: bucketLabel(ts, gran, false),
         dueAmt: 0, due15: 0, due30: 0, dueCnt: 0, unstakedAmt: 0, unstaked15: 0,
         reAmt: 0, reCnt: 0, wdAmt: 0, wdCnt: 0, pendAmt: 0, pendCnt: 0,
-        inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, netAmt: 0,
+        inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, netAmt: 0, profitAmt: 0,
         upOrders: 0, upAmt: 0, new15: 0, new15Cnt: 0, new30: 0, new30Cnt: 0, unmatched: 0,
         restakeRate: 0, withdrawRate: 0, pendingRate: 0,
         dueUsers: 0, reUsers: 0, wdUsers: 0, upUsers: 0,
@@ -4846,6 +4845,7 @@ function buildMaturityBuckets(rangeDays, gran, period, includeFuture) {
                 r.dueAmt += amt; r.dueCnt++;
                 if (wa) r.dueSet.add(wa);
                 r.unstakedAmt += amt;
+                r.profitAmt += Number(o.profitUSDT) || 0;
                 if (o.periodDays === 15) { r.due15 += amt; r.unstaked15 += amt; } else r.due30 += amt;
                 if (o.hasRestake) {
                     if (wa) r.reSet.add(wa);
@@ -4916,7 +4916,7 @@ function buildMaturityBuckets(rangeDays, gran, period, includeFuture) {
 function sumMaturity(rows) {
     const s = { dueAmt: 0, due15: 0, due30: 0, dueCnt: 0, unstakedAmt: 0, unstaked15: 0,
         reAmt: 0, reCnt: 0, wdAmt: 0, wdCnt: 0, pendAmt: 0, pendCnt: 0,
-        inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, netAmt: 0,
+        inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, netAmt: 0, profitAmt: 0,
         upOrders: 0, upAmt: 0, new15: 0, new15Cnt: 0, new30: 0, new30Cnt: 0, unmatched: 0,
         restakeRate: 0, withdrawRate: 0, pendingRate: 0,
         dueUsers: 0, reUsers: 0, wdUsers: 0, upUsers: 0,
@@ -4924,7 +4924,7 @@ function sumMaturity(rows) {
     rows.forEach(r => {
         ["dueAmt", "due15", "due30", "dueCnt", "unstakedAmt", "unstaked15",
             "reAmt", "reCnt", "wdAmt", "wdCnt", "pendAmt", "pendCnt",
-            "inAmt", "inCnt", "outAmt", "outCnt", "upOrders", "upAmt",
+            "inAmt", "inCnt", "outAmt", "outCnt", "profitAmt", "upOrders", "upAmt",
             "new15", "new15Cnt", "new30", "new30Cnt", "unmatched"].forEach(k => { s[k] += r[k]; });
     });
     s.netAmt = s.inAmt - s.outAmt;
