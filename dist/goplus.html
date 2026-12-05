@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BSC 合约安全检测</title>
+  <title>向北BSC合约安全检测</title>
   <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -138,6 +138,20 @@ body {
 .data-table code { font-family: "SF Mono", Consolas, monospace; font-size: 12px; word-break: break-all; }
 .data-table .tag { font-size: 11px; padding: 1px 6px; }
 
+/* 函数功能说明列 */
+.fn-table { min-width: 640px; }
+.fn-table td.fn-desc { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.fn-kind {
+  display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px;
+  font-size: 11px; line-height: 1.6; white-space: nowrap;
+}
+.fn-kind.read { background: rgba(34,197,94,0.12); color: #4ade80; }
+.fn-kind.write { background: rgba(245,158,11,0.12); color: #fbbf24; }
+.fn-amb {
+  margin-left: 6px; padding: 0 4px; border: 1px solid rgba(245,158,11,0.4);
+  border-radius: 4px; color: var(--warn); font-size: 10px; cursor: help;
+}
+
 /* 通用合约模式 */
 .section-group { display: contents; }
 .section-group.hidden { display: none; }
@@ -242,7 +256,7 @@ body {
 <body>
   <div class="app">
     <header class="hero">
-      <h1>🛡️ BSC 合约安全检测</h1>
+      <h1>🛡️ 向北BSC合约安全检测</h1>
       <p>支持代币合约与通用合约（质押 / 挖矿 / 自定义）· 自动识别类型</p>
     </header>
 
@@ -412,11 +426,11 @@ body {
 
         <section class="card">
           <h2>⚙️ 合约功能列表（对外可调用函数）</h2>
-          <p class="muted" id="fnHint">函数名由字节码选择器解析，未开源合约同样适用</p>
+          <p class="muted" id="fnHint">函数名由字节码选择器 + 4byte 数据库解析，未开源合约同样适用；中文说明按函数命名推断，仅供参考</p>
           <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>函数</th><th>选择器</th><th>风险</th></tr></thead>
-              <tbody id="fnTable"><tr><td colspan="3" class="muted">解析中…</td></tr></tbody>
+            <table class="data-table fn-table">
+              <thead><tr><th>函数</th><th>中文说明</th><th>选择器</th><th>风险</th></tr></thead>
+              <tbody id="fnTable"><tr><td colspan="4" class="muted">解析中…</td></tr></tbody>
             </table>
           </div>
         </section>
@@ -528,6 +542,7 @@ const tag = (kind, text) => `<span class="tag ${kind}">${text}</span>`;
 const boolTag = (v, okText = "否", badText = "是", badKind = "bad", goodKind = "ok") =>
   flag(v) ? tag(badKind, badText) : tag(goodKind, okText);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function setStatus(msg, type = "info") {
   const bar = $("statusBar");
@@ -697,34 +712,299 @@ const KNOWN_SELECTORS = {
   "0xb69ef8a8": "balance()",
   "0x8e539e8c": "getIndex()",
   "0x4e71e0c8": "setOperator(address)",
-  "0xf9cd4dfa": "setFee(uint256)",
   "0x69fe0e2d": "setFee(uint256)",
   "0x6e9960c3": "getAdmin()",
 };
 
-async function resolveSelectors(selectors, limit = 40) {
-  const map = new Map();
-  const unknown = [];
-  for (const s of selectors) {
-    if (KNOWN_SELECTORS[s]) map.set(s, KNOWN_SELECTORS[s]);
-    else unknown.push(s);
-  }
-  const todo = unknown.slice(0, limit);
-  for (let i = 0; i < todo.length; i++) {
-    try {
-      const json = await getJSON(FOURBYTE + todo[i]);
-      const best = json.results?.[json.results.length - 1];
-      map.set(todo[i], best ? best.text_signature : null);
-    } catch {
-      map.set(todo[i], null);
+/* 4byte 解析缓存：同一选择器只请求一次，重复检测时直接复用 */
+const FOURBYTE_CACHE_KEY = "bsc-fn-4byte-v2";
+const FOURBYTE_MAX = 300;
+/* 4byte 存在大量抢注/垃圾签名（如 join_tg_invmru_xxx），需先过滤 */
+const SPAM_SIG_RE = /tg_invmru|SIMONdotBLACK|_haha_|^func_[A-Za-z0-9]{5,}\(|_[a-f0-9]{6,}\(/i;
+let fourByteCache = null;
+
+function loadFourByteCache() {
+  if (fourByteCache) return fourByteCache;
+  fourByteCache = {};
+  try {
+    const raw = localStorage.getItem(FOURBYTE_CACHE_KEY);
+    if (raw) fourByteCache = JSON.parse(raw) || {};
+  } catch {}
+  return fourByteCache;
+}
+
+function saveFourByteCache() {
+  try {
+    const keys = Object.keys(fourByteCache);
+    if (keys.length > 4000) {
+      for (const k of keys.slice(0, keys.length - 4000)) delete fourByteCache[k];
     }
-    if (i % 8 === 7) await sleep(80);
+    localStorage.setItem(FOURBYTE_CACHE_KEY, JSON.stringify(fourByteCache));
+  } catch {}
+}
+
+/* 解析选择器 → { sig, alt }：取 4byte 首条结果（最早收录，通常最可信），并存下其余候选 */
+async function resolveSelectors(selectors, onProgress) {
+  const cache = loadFourByteCache();
+  const map = new Map();
+  const pending = [];
+  let dirty = false;
+
+  for (const s of selectors) {
+    if (KNOWN_SELECTORS[s]) {
+      map.set(s, { sig: KNOWN_SELECTORS[s], alt: [] });
+      continue;
+    }
+    if (Object.prototype.hasOwnProperty.call(cache, s)) {
+      const c = cache[s] || {};
+      map.set(s, { sig: c.sig || null, alt: c.alt || [] });
+      continue;
+    }
+    map.set(s, { sig: null, alt: [] });
+    pending.push(s);
   }
-  for (const s of unknown.slice(limit)) map.set(s, null);
+
+  const todo = pending.slice(0, FOURBYTE_MAX);
+  const CONCURRENCY = 3;
+  let cursor = 0;
+  let done = 0;
+
+  async function worker() {
+    while (cursor < todo.length) {
+      const sel = todo[cursor++];
+      try {
+        let json;
+        try {
+          json = await getJSON(FOURBYTE + sel);
+        } catch {
+          await sleep(400);
+          json = await getJSON(FOURBYTE + sel);
+        }
+        const cands = (json.results || [])
+          .filter((r) => typeof r.text_signature === "string"
+            && r.text_signature.length < 200
+            && /^[A-Za-z_$][\w$]*\(.*\)$/.test(r.text_signature)
+            && !SPAM_SIG_RE.test(r.text_signature))
+          .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
+        const sigs = [...new Set(cands.map((r) => r.text_signature))];
+        const info = { sig: sigs[0] || null, alt: sigs.slice(1, 4) };
+        map.set(sel, info);
+        cache[sel] = info;
+        dirty = true;
+      } catch {
+        // 两次都失败不写缓存，下次检测可重试
+      }
+      done++;
+      if (onProgress && (done % 10 === 0 || done === todo.length)) onProgress(done, todo.length);
+      await sleep(120);
+    }
+  }
+
+  if (todo.length) {
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, todo.length) }, worker));
+  }
+  if (dirty) saveFourByteCache();
   return map;
 }
 
-/* 函数风险分类 */
+/* 函数中文说明：按函数名（不含参数）精确匹配，未收录的再按命名规则推断 */
+const FN_DESC = {
+  // 所有权 / 权限
+  owner: "查询当前所有者（Owner）地址（只读）",
+  getOwner: "查询当前所有者（Owner）地址（只读）",
+  admin: "查询管理员（Admin）地址（只读）",
+  getAdmin: "查询管理员（Admin）地址（只读）",
+  pendingOwner: "查询待确认的新 Owner 地址（只读）",
+  transferOwnership: "把合约所有权转给新地址；单步生效，误转不可撤销",
+  renounceOwnership: "放弃合约所有权；此后 Owner 权限操作永久失效",
+  acceptOwnership: "确认接收所有权（两步转移的第二步）",
+  setOwner: "直接设置新的 Owner 地址",
+  setAdmin: "直接设置新的管理员地址",
+  changeAdmin: "更换代理管理员；可掌控可升级合约的全部逻辑",
+  setOperator: "设置操作员地址，可代用户执行操作",
+  grantRole: "授予某个地址角色权限（如 MINTER / ADMIN）",
+  revokeRole: "收回某个地址的角色权限",
+  renounceRole: "主动放弃自己的角色权限",
+  hasRole: "查询地址是否拥有指定角色（只读）",
+  getRoleAdmin: "查询某角色对应的管理员角色（只读）",
+
+  // 代理升级
+  upgradeTo: "把代理合约的实现逻辑替换为新地址，可彻底改变合约行为",
+  upgradeToAndCall: "替换实现逻辑并立即调用初始化函数",
+  implementation: "查询代理当前指向的实现合约地址（只读）",
+  proxiableUUID: "查询代理实现槽位标识（ERC-1822，只读）",
+
+  // ERC20 代币
+  name: "代币名称（只读）",
+  symbol: "代币符号（只读）",
+  decimals: "代币精度（只读）",
+  totalSupply: "代币总供应量（只读）",
+  balanceOf: "查询某地址的代币余额（只读）",
+  allowance: "查询授权额度：owner 允许 spender 动用的数量（只读）",
+  approve: "授权 spender 可动用自己指定数量的代币",
+  transfer: "向指定地址转账代币",
+  transferFrom: "从已授权地址扣款并转给收款地址",
+  increaseAllowance: "增加对某地址的授权额度",
+  decreaseAllowance: "减少对某地址的授权额度",
+  permit: "用离线签名完成授权（EIP-2612，无需单独发 approve 交易）",
+  nonces: "查询地址的签名随机数（只读）",
+  DOMAIN_SEPARATOR: "EIP-712 域名分隔符常量（只读）",
+  mint: "增发新代币，会稀释持有人（通常仅管理员可调用）",
+  burn: "销毁代币，减少流通量",
+  burnFrom: "从指定地址销毁代币（需其授权）",
+
+  // 暂停 / 开关
+  pause: "暂停合约核心功能（通常仅管理员）",
+  unpause: "恢复合约运行",
+  paused: "查询合约是否处于暂停状态（只读）",
+
+  // 取款 / 资金流向
+  withdraw: "提取合约内资金或用户本金",
+  withdrawTo: "把资金提取到指定地址",
+  withdrawToken: "提取合约内的 ERC20 代币",
+  emergencyWithdraw: "紧急提取，通常不计收益或跳过限制",
+  withdrawAll: "一次性提取全部资金",
+  sweep: "把合约中滞留的代币/资金清扫到指定地址",
+  rescue: "救援误转入的代币或资金",
+  recover: "找回误转资产",
+  drain: "清空合约资金",
+  claim: "领取收益或奖励",
+  harvest: "收获收益（可复投）",
+  collect: "收取手续费或收益",
+  deposit: "存入资产",
+  depositFor: "替指定地址存入资产",
+  stake: "质押代币，开始累计收益",
+  unstake: "解除质押，取回代币",
+  exit: "退出质押：一次性赎回本金并领取收益",
+
+  // 质押 / 收益（通用）
+  totalStaked: "全场合计质押量（只读）",
+  totalStakedOf: "查询某地址的质押总量（只读）",
+  stakedOf: "查询某地址的质押数量（只读）",
+  earned: "查询某地址当前可领取的收益（只读）",
+  pendingReward: "查询待领取奖励（只读）",
+  rewardRate: "当前奖励发放速率（只读）",
+  rewardPerToken: "每单位质押累计的奖励（只读）",
+  periodFinish: "本轮奖励的结束时间（只读）",
+  lastTimeRewardApplicable: "奖励计算的截止时间（只读）",
+  notifyRewardAmount: "注入新一轮奖励并开始发放（通常仅管理员）",
+  setRewardsDuration: "设置奖励发放周期（通常仅管理员）",
+  getReward: "领取质押收益",
+  claimReward: "领取质押收益",
+  compound: "把收益复投为质押本金",
+
+  // 当前质押合约的业务函数
+  apxToken: "质押与奖励使用的 APX 代币地址（只读）",
+  rewardEngine: "收益引擎合约地址，负责发放奖励（只读）",
+  setRewardEngine: "更换收益引擎地址，会改变发奖逻辑与资金流向",
+  rewardEngineLocked: "收益引擎是否已锁定；锁定后通常不可再更换（只读）",
+  MIN_STAKE: "最低质押数量常量（只读）",
+  LOCK_DURATION: "锁仓时长常量，质押需锁定该时长才能赎回（只读）",
+  REDEMPTION_FEE: "赎回手续费率常量（只读）",
+  syncStake: "按仓位 ID 同步质押状态，刷新链上记账",
+  eligibleStakeOf: "查询某地址符合条件（可计息/可赎回）的质押量（只读）",
+  totalEligibleStake: "全场合资格质押总量（只读）",
+  positions: "按仓位 ID 查询仓位详情：数量、开始时间、状态（只读）",
+  nextPositionId: "下一个待创建的仓位 ID（只读）",
+  redeemCursor: "查询某地址的赎回处理进度游标（只读）",
+  matureCursor: "查询到期仓位的处理进度游标（只读）",
+  redeemableOf: "查询某地址当前可赎回的数量（只读）",
+  redeemFor: "为指定地址执行赎回，取出其本金与收益",
+  isSynced: "查询合约或仓位是否已完成同步（只读）",
+  nextEventTime: "下一次到期或结算的时间点（只读）",
+  schedule: "查询释放/发放计划参数（只读）",
+
+  // 其他常见管理 / 扩展
+  initialize: "初始化合约参数；缺少 initializer 保护时可被抢跑重置",
+  execute: "执行任意低级调用，权限极高，可能转走合约全部资产",
+  multicall: "在一笔交易中批量执行多个调用",
+  setFee: "调整手续费率，影响用户成本（通常仅管理员）",
+  setTax: "调整买卖税率（通常仅管理员）",
+  setRate: "调整收益或兑换比率（通常仅管理员）",
+  setPool: "设置或切换资金池地址（通常仅管理员）",
+  setLimit: "设置单笔或单地址限额（通常仅管理员）",
+  setBot: "设置机器人/黑名单地址状态",
+  blacklist: "把地址加入黑名单，可能禁止其转账或提取",
+  whitelist: "把地址加入白名单，可能给予特殊权限",
+  setBlacklist: "设置黑名单地址，被拉黑后可能无法交易或提现",
+  setWhitelist: "设置白名单地址，名单内地址享受特殊权限",
+  setServerSigner: "设置后端签名地址，签名被伪造即可随意放行操作",
+  setSettlementReserve: "设置结算储备地址，影响利润划转去向",
+  settleProfit: "结算并划转利润到指定地址",
+  totalAssets: "金库当前管理的资产总量（只读）",
+  convertToShares: "按当前汇率把资产换算为份额（只读）",
+  convertToAssets: "按当前汇率把份额换算为资产（只读）",
+
+  // DEX Router / 兑换
+  swapExactTokensForTokens: "用固定数量的代币沿路径兑换，至少收到限定数量的目标代币",
+  swapTokensForExactTokens: "换出指定数量的目标代币，最多支付限定数量的代币",
+  swapExactETHForTokens: "用固定数量的 BNB 沿路径兑换目标代币",
+  swapTokensForExactETH: "换出指定数量的 BNB，最多支付限定数量的代币",
+  swapExactTokensForETH: "用固定数量的代币沿路径兑换 BNB",
+  swapETHForExactTokens: "用 BNB 换出指定数量的目标代币",
+  swapExactTokensForTokensSupportingFeeOnTransferTokens: "支持转账税的兑换：固定输入代币换目标代币",
+  swapExactTokensForETHSupportingFeeOnTransferTokens: "支持转账税的兑换：固定输入代币换 BNB",
+  swapExactETHForTokensSupportingFeeOnTransferTokens: "支持转账税的兑换：固定 BNB 换目标代币",
+  addLiquidity: "按池子当前比例添加两种代币的流动性，获得 LP 份额",
+  addLiquidityETH: "添加代币 + BNB 的流动性，获得 LP 份额",
+  removeLiquidity: "销毁 LP 份额，按比例取回两种代币",
+  removeLiquidityETH: "销毁 LP 份额，取回代币 + BNB",
+  removeLiquidityWithPermit: "凭离线签名授权移除流动性，省去单独 approve",
+  removeLiquidityETHWithPermit: "凭离线签名授权移除代币 + BNB 流动性",
+  removeLiquidityETHSupportingFeeOnTransferTokens: "移除带转账税代币 + BNB 的流动性",
+  removeLiquidityETHWithPermitSupportingFeeOnTransferTokens: "凭签名移除带转账税代币 + BNB 的流动性",
+  getAmountsOut: "计算兑换路径上每一步的输出数量（只读）",
+  getAmountsIn: "计算兑换路径上每一步所需的输入数量（只读）",
+  getAmountOut: "按恒定乘积公式计算单步兑换的输出数量（只读）",
+  getAmountIn: "按恒定乘积公式计算单步兑换所需的输入数量（只读）",
+  quote: "按池子储备比例计算等价数量（只读）",
+  factory: "查询创建交易对的工厂合约地址（只读）",
+  WETH: "查询封装原生币（WBNB）地址（只读）",
+  router: "查询路由合约地址（只读）",
+
+  // DEX 交易对 / 工厂
+  token0: "交易对中的第一个代币地址（只读）",
+  token1: "交易对中的第二个代币地址（只读）",
+  getReserves: "查询交易对的两种代币储备量与最后更新时间（只读）",
+  price0CumulativeLast: "token0 的累计价格，供链上预言机使用（只读）",
+  price1CumulativeLast: "token1 的累计价格，供链上预言机使用（只读）",
+  kLast: "上次流动性变动时的恒定乘积值（只读）",
+  swap: "执行兑换（交易对合约专用，通常由 Router 调用）",
+  skim: "把超出储备的余额转给调用者，常被用于套利",
+  sync: "把内部储备量同步为当前真实余额",
+  getPair: "查询两个代币对应的交易对地址（只读）",
+  createPair: "创建新的交易对（工厂合约）",
+  allPairs: "按索引查询交易对地址（只读）",
+  allPairsLength: "查询交易对总数（只读）",
+  feeTo: "查询协议手续费的接收地址（只读）",
+  feeToSetter: "查询有权修改 feeTo 的地址（只读）",
+  setFeeTo: "设置协议手续费接收地址（通常仅工厂管理员）",
+};
+
+function fnName(sig) {
+  if (!sig) return "";
+  const i = sig.indexOf("(");
+  return i === -1 ? sig : sig.slice(0, i);
+}
+
+function describeFn(sig) {
+  if (!sig) return "未能识别函数名（4byte 数据库无此签名），建议对照源码确认用途";
+  const name = fnName(sig);
+  if (FN_DESC[name]) return FN_DESC[name];
+  if (/^[A-Z][A-Z0-9_]+$/.test(name)) return "只读常量参数（合约预设的上限、费率或时长等）";
+  if (/^(is|has|can|should)[A-Z]/.test(name)) return "只读状态判断，返回布尔值";
+  if (/^get[A-Z]/.test(name)) return "只读查询，读取合约内部状态";
+  if (/^total[A-Z]/.test(name)) return "只读统计，返回汇总总量";
+  if (/(Of|For|By)$/.test(name)) return "只读查询，按地址或 ID 返回对应数据";
+  if (/^(set|update|change|toggle)/i.test(name)) return "修改合约配置（通常仅管理员可调用）";
+  if (/^(add|remove)/i.test(name)) return "增删地址或条目（通常仅管理员可调用）";
+  if (/^(sync|refresh|settle)/i.test(name)) return "同步或刷新链上状态";
+  if (/^(redeem|unstake|withdraw|claim|harvest|exit)/i.test(name)) return "取出资产或领取收益";
+  if (/^(stake|deposit|lock)/i.test(name)) return "存入或锁定资产";
+  return "业务函数，具体作用需结合源码确认";
+}
+
+/* 函数风险分类（按函数名匹配，避免参数类型误触发） */
 const RISK_WORDS = [
   { re: /^(emergencyWithdraw|withdrawAll|withdraw|withdrawToken|rescue|recover|sweep|drain)/i, risk: "danger", note: "可取出资金" },
   { re: /(upgradeTo|upgradeToAndCall|changeAdmin)/i, risk: "danger", note: "可替换逻辑（可升级）" },
@@ -732,14 +1012,16 @@ const RISK_WORDS = [
   { re: /^(mint|_mint)/i, risk: "warn", note: "可增发" },
   { re: /^(pause|unpause|setPaused)/i, risk: "warn", note: "可暂停" },
   { re: /(blacklist|whitelist|setBot|setLimit)/i, risk: "warn", note: "地址限制" },
-  { re: /(setReward|setRate|setAPR|setPool|setFee|setTax|updateReward)/i, risk: "warn", note: "可改收益/费率" },
+  { re: /^setRewardEngine/i, risk: "warn", note: "可更换收益引擎" },
+  { re: /^(setReward|setRate|setAPR|setPool|setFee|setTax|updateReward)/i, risk: "warn", note: "可改收益/费率" },
   { re: /^(execute|multicall|call)/i, risk: "warn", note: "可执行任意调用" },
   { re: /^(selfdestruct|destroy|kill)/i, risk: "danger", note: "自毁" },
 ];
 
 function classifyFn(sig) {
   if (!sig) return { risk: "neutral", note: "未识别" };
-  for (const r of RISK_WORDS) if (r.re.test(sig)) return { risk: r.risk, note: r.note };
+  const name = fnName(sig);
+  for (const r of RISK_WORDS) if (r.re.test(name)) return { risk: r.risk, note: r.note };
   return { risk: "neutral", note: "普通功能" };
 }
 
@@ -825,7 +1107,7 @@ function evaluateGeneric(g, abiNames, audit) {
     add("DELEGATECALL", "未发现委托调用", "ok", "无");
   }
 
-  const sigs = [...g.selectors].map((s) => abiNames.get(s) || "").filter(Boolean);
+  const sigs = [...g.selectors].map((s) => abiNames.get(s)?.sig || "").filter(Boolean);
   const danger = sigs.filter((s) => classifyFn(s).risk === "danger");
   const warns = sigs.filter((s) => classifyFn(s).risk === "warn");
 
@@ -1199,7 +1481,7 @@ function renderHoneypot(hp) {
   box.innerHTML = rows.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("");
 }
 
-function renderGeneric(g, sigMap, abiName) {
+function renderGeneric(g, sigMap, abiName, hasAbi) {
   const typeText = g.isMinimal ? "最小代理 (EIP-1167)" : g.impl ? "可升级代理" : "普通合约";
   $("contractTitle").textContent = abiName || "自定义合约";
   $("contractType").textContent = typeText;
@@ -1232,8 +1514,12 @@ function renderGeneric(g, sigMap, abiName) {
     ? tag("warn", `存在 ×${g.opcodes.create2}`) : tag("ok", "无");
 
   // 风险函数汇总
-  const entries = g.selectors.map((s) => ({ sel: s, sig: sigMap.get(s) || null }))
-    .map((e) => ({ ...e, cls: classifyFn(e.sig) }))
+  const entries = g.selectors
+    .map((s) => {
+      const info = sigMap.get(s) || {};
+      const sig = info.sig || null;
+      return { sel: s, sig, mut: info.mut || null, alt: info.alt || [], cls: classifyFn(sig) };
+    })
     .sort((a, b) => {
       const w = { danger: 0, warn: 1, neutral: 2 };
       return w[a.cls.risk] - w[b.cls.risk];
@@ -1241,23 +1527,27 @@ function renderGeneric(g, sigMap, abiName) {
 
   const risky = entries.filter((e) => e.cls.risk !== "neutral");
   $("g-risks").innerHTML = risky.length
-    ? risky.map((e) => `<div class="kv"><span><code>${e.sig || e.sel}</code><br><small class="muted">${e.cls.note}</small></span>
+    ? risky.map((e) => `<div class="kv"><span><code>${esc(e.sig || e.sel)}</code><br><small class="muted">${e.cls.note}</small></span>
         <b>${tag(e.cls.risk, e.cls.risk === "danger" ? "高风险" : "注意")}</b></div>`).join("")
     : '<p class="muted">未发现资金提取、升级、改权限等高风险函数</p>';
 
   // 功能列表
+  const isRead = (m) => m === "view" || m === "pure";
   $("fnTable").innerHTML = entries.length
     ? entries.map((e) => `
       <tr>
-        <td><code>${e.sig || "未识别"}</code></td>
+        <td><code>${esc(e.sig || "未识别")}</code>${e.alt.length
+          ? `<span class="fn-amb" title="${esc([e.sig, ...e.alt].join("\n"))}">多义</span>` : ""}</td>
+        <td class="fn-desc">${e.mut
+          ? `<span class="fn-kind ${isRead(e.mut) ? "read" : "write"}">${isRead(e.mut) ? "只读" : "写入"}</span>` : ""}${esc(describeFn(e.sig))}</td>
         <td><code class="muted">${e.sel}</code></td>
         <td>${e.cls.risk === "danger" ? tag("bad", "高") : e.cls.risk === "warn" ? tag("warn", "注意") : tag("neutral", "普通")}</td>
       </tr>`).join("")
-    : '<tr><td colspan="3" class="muted">未解析出函数</td></tr>';
+    : '<tr><td colspan="4" class="muted">未解析出函数</td></tr>';
 
-  if (!abiName) {
-    $("fnHint").textContent = "函数名由字节码选择器 + 4byte 数据库解析，未开源合约同样适用；未识别表示数据库无该签名";
-  }
+  $("fnHint").textContent = hasAbi
+    ? "函数名与读写类型来自 ABI；中文说明按函数命名推断，仅供参考"
+    : "函数名由字节码选择器 + 4byte 数据库解析（结果本地缓存），未开源合约同样适用；中文说明按函数命名推断，仅供参考";
 }
 
 function renderMalicious(risk) {
@@ -1392,20 +1682,23 @@ async function runGenericMode(address) {
 
   const pasted = readPastedABI();
   const src = pasted ? { abi: pasted, name: null } : await fetchBscScanSource(address);
+  const hasAbi = !!src?.abi;
   let sigMap;
   if (src?.abi) {
     sigMap = new Map();
-    for (const s of g.selectors) sigMap.set(s, null);
+    for (const s of g.selectors) sigMap.set(s, { sig: null, mut: null, alt: [] });
     for (const item of src.abi) {
       if (item.type !== "function") continue;
       const sig = `${item.name}(${(item.inputs || []).map((i) => i.type).join(",")})`;
       try {
         const sel = ethers.id(sig).slice(0, 10);
-        if (sigMap.has(sel)) sigMap.set(sel, sig);
+        if (sigMap.has(sel)) sigMap.set(sel, { sig, mut: item.stateMutability || null, alt: [] });
       } catch {}
     }
   } else {
-    sigMap = await resolveSelectors(g.selectors, 40);
+    sigMap = await resolveSelectors(g.selectors, (done, total) => {
+      setStatus(`正在匹配函数名… ${done}/${total}`, "info");
+    });
   }
 
   // 读取 owner / funder 等权限地址，判断是否已转入黑洞
@@ -1470,7 +1763,7 @@ async function runGenericMode(address) {
     console.warn("hidden probe failed", e);
   }
 
-  renderGeneric(g, sigMap, src?.name || null);
+  renderGeneric(g, sigMap, src?.name || null, hasAbi);
   const result = evaluateGeneric(g, sigMap, audit);
   renderSafety(result);
   renderMalicious(risk);
