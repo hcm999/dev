@@ -4697,7 +4697,10 @@ function renderMainInner() {
     const cm = initChart("dailyMixChart");
     if (cm) {
         cm.setOption({
-            tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: mainTip },
+            tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: mainTip,
+                backgroundColor: "rgba(15,22,38,.96)", borderColor: "rgba(255,255,255,.28)", borderWidth: 1,
+                textStyle: { color: "#fff", fontSize: 12 },
+                extraCssText: "box-shadow:0 8px 28px rgba(0,0,0,.5);border-radius:8px;" },
             legend: { type: "scroll", top: 0, itemWidth: m ? 11 : 16, itemGap: m ? 8 : 16,
                 data: ["15天新增质押", "30天新增质押", "未来到期15天", "未来到期30天", "未来到期利润", "已处理本金(分母)", "赎回利润", "资金净额", "复投率(÷已处理本金)"],
                 textStyle: { color: "#fff", fontSize: m ? 9 : 11 } },
