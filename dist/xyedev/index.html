@@ -3515,7 +3515,7 @@ function renderCharts() {
             xAxis: { type: "category", data: rCats, boundaryGap: false,
                 axisLabel: { color: "#fff", fontSize: m ? 9 : 11, rotate: m ? 45 : 0, interval: m ? 2 : 0 },
                 axisLine: { lineStyle: { color: "#666" } } },
-            yAxis: { type: "value", name: "复投率 %", min: 0, max: 120,
+            yAxis: { type: "value", name: "复投率 %", min: 0, max: 100,
                 nameTextStyle: { color: "#ffb84d", fontSize: m ? 10 : 12 },
                 axisLabel: { color: "#ffb84d", fontSize: m ? 9 : 11, formatter: "{value}%" },
                 splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } },
@@ -4580,7 +4580,7 @@ function applyDaySelection() {
         " · 新增质押 " + fmt(st.total) + " UUSD · 已赎回本金 " + fmt(du.unstakedAmt) + " UUSD · 复投率 " +
         du.restakeRate.toFixed(2) + "%（按到期日）· 当日资金净额 " + netTxt;
     renderKpiCards(st, du, label, true, win);
-    $("mixTitle").innerHTML = "📊 " + x.g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 实际出金(本金+利润) + 资金净额 · 线=复投率(已复投÷已处理本金 · 按到期日)（右轴）· " +
+    $("mixTitle").innerHTML = "📊 " + x.g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) / 未来到期本息 / 实际出金(本金+利润) + 资金净额 · 线=复投率(已复投÷已处理本金 · 按到期日)（右轴）· " +
         (SELECTED_DAY ? "所选时段" : "当天") + "复投率 <b style=\"color:#ffb84d;\">" + du.restakeRate.toFixed(2) + "%</b>";
     renderStats();
     const cm = CH.dailyMixChart;
@@ -4604,7 +4604,7 @@ function renderMainInner() {
     const boundary = c.gran === "day" ? "本地 00:00" : (c.gran === "h12" ? "00:00 / 12:00" :
         (c.gran === "h4" ? "00 / 04 / 08 / 12 / 16 / 20 点" : "每个整点"));
 
-    $("mixTitle").innerHTML = "📊 " + g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) 与 实际出金(本金+利润) + 资金净额 · 线=复投率(已复投÷已处理本金 · 按到期日)（右轴）";
+    $("mixTitle").innerHTML = "📊 " + g.name + " · 2026-10-10 开盘至今 · 柱=新增质押(15天/30天) / 未来到期本息 / 实际出金(本金+利润) + 资金净额 · 线=复投率(已复投÷已处理本金 · 按到期日)（右轴）";
     $("exportBatchBtn").innerHTML = "⬇ 导出" + (c.gran === "day" ? "每日" : g.name) + "明细 CSV（含质押与赎回）";
     $("granHint").innerHTML = "";
 
@@ -4656,7 +4656,7 @@ function renderMainInner() {
     const mkUsdt = () => ({ type: "value", name: "UUSD", nameTextStyle: { color: "#fff", fontSize: m ? 9 : 11 },
         axisLabel: { color: "#fff", fontSize: m ? 9 : 11, formatter: v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : v },
         splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } });
-    const mkPct = () => ({ type: "value", name: "复投率 %", min: 0, max: 120, position: "right",
+    const mkPct = () => ({ type: "value", name: "复投率 %", min: 0, max: 100, position: "right",
         nameTextStyle: { color: "#ffb84d", fontSize: m ? 9 : 11 },
         axisLabel: { color: "#ffb84d", fontSize: m ? 9 : 11, formatter: "{value}%" }, splitLine: { show: false } });
     const mkUpPct = () => ({ type: "value", name: "升级率 %", min: 0, max: 100, position: "right",
@@ -4664,6 +4664,7 @@ function renderMainInner() {
         axisLabel: { color: "#51cf66", fontSize: m ? 9 : 11, formatter: "{value}%" }, splitLine: { show: false } });
     const mainTip = function (ps) {
         const i = ps[0].dataIndex, st = S[i], du = D[i];
+        if (!(st.total || st.cnt || du.dueAmt || du.unstakedAmt || du.futureAmt || du.inAmt || du.outAmt)) return "";
         let t = "<b>" + dates[i] + "</b> <span style='opacity:.7;'>(" + g.name + ")</span><br/>";
         t += "<span style='color:#9ad;'>【按质押日】</span>新增质押 <b style='color:#fff;font-size:13px;'>" + fmt(st.total) +
             "</b> UUSD / " + st.cnt + " 单（15天 " + fmt(st.d15) + " / 30天 " + fmt(st.d30) + "）<br/>";
@@ -4673,6 +4674,9 @@ function renderMainInner() {
             fmt(du.profitAmt || 0) + "</b> = <b style='color:#fff;'>" + fmt(du.unstakedAmt + (du.profitAmt || 0)) + "</b> UUSD<br/>";
         t += "✅ <b>当日已处理本金（分母）</b> <b style='color:#fff;font-size:13px;'>" + fmt(du.unstakedAmt) +
             "</b> UUSD = 已复投 " + fmt(du.reAmt) + " + 仅解押 " + fmt(du.wdAmt) + "<br/>";
+        if ((du.futureAmt || 0) > 0) t += "🗓 <b>未来到期本息</b> <b style='color:#8ab4ff;font-size:13px;'>" +
+            fmt(du.futureAmt + (du.futureProfit || 0)) + "</b> UUSD = 15天 " + fmt(du.future15 || 0) + " + 30天 " + fmt(du.future30 || 0) +
+            " + 利润 " + fmt(du.futureProfit || 0) + "（" + (du.futureCnt || 0) + " 单，尚未到期，未计入分母）<br/>";
         t += "💵 <b>资金净额</b> <b style='color:" + (du.netAmt >= 0 ? "#51cf66" : "#ff6b6b") + ";font-size:13px;'>" +
             (du.netAmt >= 0 ? "+" : "") + fmt(du.netAmt) + "</b> UUSD = 实际入金 " + fmt(du.inAmt) + " − 实际出金 " + fmt(du.outAmt) + "<br/>";
         t += "<span style='color:#9ad;'>图中数值</span>：15天 " + fmt(st.d15) + " + 30天 " + fmt(st.d30) +
@@ -4695,7 +4699,7 @@ function renderMainInner() {
         cm.setOption({
             tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: mainTip },
             legend: { type: "scroll", top: 0, itemWidth: m ? 11 : 16, itemGap: m ? 8 : 16,
-                data: ["15天新增质押", "30天新增质押", "已处理本金(分母)", "赎回利润", "资金净额", "复投率(÷已处理本金)"],
+                data: ["15天新增质押", "30天新增质押", "未来到期15天", "未来到期30天", "未来到期利润", "已处理本金(分母)", "赎回利润", "资金净额", "复投率(÷已处理本金)"],
                 textStyle: { color: "#fff", fontSize: m ? 9 : 11 } },
             grid: { left: 8, right: m ? 12 : 58, bottom: 58, top: m ? 48 : 38, containLabel: true },
             dataZoom: mkZoom(allTs.length, c.gran),
@@ -4706,6 +4710,12 @@ function renderMainInner() {
                   itemStyle: { color: "#4a90e2" }, emphasis: emph, barMaxWidth: m ? 20 : 38 },
                 { name: "30天新增质押", type: "bar", stack: "stake", data: S.map(r => Number(r.d30.toFixed(2))),
                   itemStyle: { color: "#7e57c2", borderRadius: [4, 4, 0, 0] }, emphasis: emph, barMaxWidth: m ? 20 : 38 },
+                { name: "未来到期15天", type: "bar", stack: "future", data: D.map(r => Number((r.future15 || 0).toFixed(2))),
+                  itemStyle: { color: "#4fc3f7" }, emphasis: emph, barMaxWidth: m ? 12 : 20 },
+                { name: "未来到期30天", type: "bar", stack: "future", data: D.map(r => Number((r.future30 || 0).toFixed(2))),
+                  itemStyle: { color: "#7e57c2" }, emphasis: emph, barMaxWidth: m ? 12 : 20 },
+                { name: "未来到期利润", type: "bar", stack: "future", data: D.map(r => Number((r.futureProfit || 0).toFixed(2))),
+                  itemStyle: { color: "#ff6b6b", borderRadius: [3, 3, 0, 0] }, emphasis: emph, barMaxWidth: m ? 12 : 20 },
                 { name: "已处理本金(分母)", type: "bar", stack: "due", data: D.map(r => Number(r.unstakedAmt.toFixed(2))),
                   itemStyle: { color: "#26c6da" }, emphasis: emph, barMaxWidth: m ? 20 : 38 },
                 { name: "赎回利润", type: "bar", stack: "due", data: D.map(r => Number((r.profitAmt || 0).toFixed(2))),
@@ -4762,7 +4772,7 @@ function renderMainInner() {
         '<div class="table-wrapper" style="max-height:460px;"><table class="grid"><thead><tr>' +
         "<th>日期（" + g.name + "）</th><th>当日新增质押</th><th>15天新增</th><th>30天新增</th>" +
         "<th>✅ 已处理本金(分母)</th><th>15天到期</th><th>处理单数</th><th>🔁 已复投本金</th><th>复投率</th><th>💵 资金净额</th>" +
-        "<th>📤 仅解押本金</th><th>仅解押单数</th><th>⏳ 到期未处理</th>" +
+        "<th>📤 仅解押本金</th><th>仅解押单数</th><th>⏳ 到期未处理</th><th>🗓 未来到期本息</th>" +
         "<th>复投新单30天</th><th>复投新单15天</th>" +
         "</tr></thead><tbody>" + (shown.length ? shown.map(x => {
             const st = x.st, du = x.du;
@@ -4782,9 +4792,10 @@ function renderMainInner() {
                 '<td data-label="📤 仅解押本金" style="color:#ff6b6b;">' + A(du.wdAmt) + "</td>" +
                 '<td data-label="仅解押单数">' + (du.wdCnt || '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="⏳ 到期未处理">' + A(du.pendAmt) + "</td>" +
+                '<td data-label="🗓 未来到期本息" style="color:#8ab4ff;">' + A(du.futureAmt + (du.futureProfit || 0)) + "</td>" +
                 '<td data-label="复投新单30天">' + A(du.new30) + "</td>" +
                 '<td data-label="复投新单15天">' + A(du.new15) + "</td></tr>";
-        }).join("") : '<tr><td colspan="15" class="empty-state">该范围内没有数据</td></tr>') +
+        }).join("") : '<tr><td colspan="16" class="empty-state">该范围内没有数据</td></tr>') +
         '</tbody><tfoot><tr class="sum-row">' +
         '<td data-label="合计">' + c.rangeTxt + "合计</td>" +
         '<td>' + fmt(sS.total) + "</td><td>" + fmt(sS.d15) + "</td><td>" + fmt(sS.d30) + "</td>" +
@@ -4794,6 +4805,7 @@ function renderMainInner() {
         '<td style="color:' + (sD.netAmt >= 0 ? "#51cf66" : "#ff6b6b") + ';font-weight:bold;">' +
         (sD.netAmt >= 0 ? "+" : "") + fmt(sD.netAmt) + "</td>" +
         '<td>' + fmt(sD.wdAmt) + "</td><td>" + fmt(sD.wdCnt) + "</td><td>" + fmt(sD.pendAmt) + "</td>" +
+        "<td>" + fmt(sD.futureAmt + (sD.futureProfit || 0)) + "</td>" +
         "<td>" + fmt(sD.new30) + "</td><td>" + fmt(sD.new15) + "</td></tr></tfoot></table></div>";
 }
 
@@ -4821,6 +4833,7 @@ function emptyMaturityBucket(ts, gran) {
         dueAmt: 0, due15: 0, due30: 0, dueCnt: 0, unstakedAmt: 0, unstaked15: 0,
         reAmt: 0, reCnt: 0, wdAmt: 0, wdCnt: 0, pendAmt: 0, pendCnt: 0,
         inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, netAmt: 0, profitAmt: 0,
+        futureAmt: 0, futureCnt: 0, future15: 0, future30: 0, futureProfit: 0,
         upOrders: 0, upAmt: 0, new15: 0, new15Cnt: 0, new30: 0, new30Cnt: 0, unmatched: 0,
         restakeRate: 0, withdrawRate: 0, pendingRate: 0,
         dueUsers: 0, reUsers: 0, wdUsers: 0, upUsers: 0,
@@ -4861,6 +4874,11 @@ function buildMaturityBuckets(rangeDays, gran, period, includeFuture) {
                 }
                 if (o.unstaked) r.profitAmt += Number(o.profitUSDT) || 0;
             } else if (mat <= now) { r.pendAmt += amt; r.pendCnt++; }
+            else {
+                r.futureAmt += amt; r.futureCnt++;
+                if (o.periodDays === 15) r.future15 += amt; else r.future30 += amt;
+                r.futureProfit += Number(o.profitUSDT) || 0;
+            }
         }
         // 4) 现金流：入金按质押日、出金按赎回日（本金+收益），不做周期筛选
         const st = Number(o.stakeTs);
@@ -4908,6 +4926,7 @@ function sumMaturity(rows) {
     const s = { dueAmt: 0, due15: 0, due30: 0, dueCnt: 0, unstakedAmt: 0, unstaked15: 0,
         reAmt: 0, reCnt: 0, wdAmt: 0, wdCnt: 0, pendAmt: 0, pendCnt: 0,
         inAmt: 0, inCnt: 0, outAmt: 0, outCnt: 0, netAmt: 0, profitAmt: 0,
+        futureAmt: 0, futureCnt: 0, future15: 0, future30: 0, futureProfit: 0,
         upOrders: 0, upAmt: 0, new15: 0, new15Cnt: 0, new30: 0, new30Cnt: 0, unmatched: 0,
         restakeRate: 0, withdrawRate: 0, pendingRate: 0,
         dueUsers: 0, reUsers: 0, wdUsers: 0, upUsers: 0,
@@ -4915,7 +4934,7 @@ function sumMaturity(rows) {
     rows.forEach(r => {
         ["dueAmt", "due15", "due30", "dueCnt", "unstakedAmt", "unstaked15",
             "reAmt", "reCnt", "wdAmt", "wdCnt", "pendAmt", "pendCnt",
-            "inAmt", "inCnt", "outAmt", "outCnt", "profitAmt", "upOrders", "upAmt",
+            "inAmt", "inCnt", "outAmt", "outCnt", "profitAmt", "futureAmt", "futureCnt", "future15", "future30", "futureProfit", "upOrders", "upAmt",
             "new15", "new15Cnt", "new30", "new30Cnt", "unmatched"].forEach(k => { s[k] += r[k]; });
     });
     s.netAmt = s.inAmt - s.outAmt;
@@ -4957,6 +4976,7 @@ function exportBatch() {
         "已赎回本金UUSD(按实际赎回日)", "15天赎回UUSD", "30天赎回UUSD", "赎回单数", "赎回人数",
         "已复投本金UUSD(按到期日)", "复投单数", "复投人数", "复投率%(已复投÷已处理本金)", "资金净额UUSD(入金-出金)", "到期未处理占已处理%",
         "仅解押本金UUSD", "仅解押单数", "仅解押占已赎回%", "到期未处理UUSD", "到期未处理单数",
+        "未来到期本金UUSD", "未来到期单数", "未来到期利润UUSD",
         "15天已赎回本金UUSD",
         "⬆升级人数", "升级人数占复投人数%", "升级人数占赎回人数%",
         "复投新单30天UUSD", "复投新单15天UUSD"];
@@ -4965,6 +4985,7 @@ function exportBatch() {
             du.unstakedAmt.toFixed(2), du.due15.toFixed(2), du.due30.toFixed(2), du.dueCnt, du.dueUsers,
             du.reAmt.toFixed(2), du.reCnt, du.reUsers, du.restakeRate.toFixed(2), du.netAmt.toFixed(2), du.pendingRate.toFixed(2),
             du.wdAmt.toFixed(2), du.wdCnt, du.withdrawRate.toFixed(2), du.pendAmt.toFixed(2), du.pendCnt,
+            du.futureAmt.toFixed(2), du.futureCnt, du.futureProfit.toFixed(2),
             du.unstaked15.toFixed(2),
             du.upUsers, du.upUserRate.toFixed(2), du.upDueRate.toFixed(2),
             du.new30.toFixed(2), du.new15.toFixed(2)];
@@ -4974,6 +4995,7 @@ function exportBatch() {
         sD.unstakedAmt.toFixed(2), sD.due15.toFixed(2), sD.due30.toFixed(2), sD.dueCnt, sD.dueUsers,
         sD.reAmt.toFixed(2), sD.reCnt, sD.reUsers, sD.restakeRate.toFixed(2), sD.netAmt.toFixed(2), sD.pendingRate.toFixed(2),
         sD.wdAmt.toFixed(2), sD.wdCnt, sD.withdrawRate.toFixed(2), sD.pendAmt.toFixed(2), sD.pendCnt,
+        sD.futureAmt.toFixed(2), sD.futureCnt, sD.futureProfit.toFixed(2),
         sD.unstaked15.toFixed(2),
         sD.upUsers, sD.upUserRate.toFixed(2), sD.upDueRate.toFixed(2),
         sD.new30.toFixed(2), sD.new15.toFixed(2)]);
