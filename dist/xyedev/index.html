@@ -3907,7 +3907,7 @@ function renderForecastDaily() {
         ];
         if (useProfit) {
             series.push({ name: "利润（本息）", type: "bar", stack: "p", data: vProfit,
-                itemStyle: { color: "#ffb84d", borderRadius: [3, 3, 0, 0] }, barMaxWidth: 34 });
+                itemStyle: { color: "#ff6b6b", borderRadius: [3, 3, 0, 0] }, barMaxWidth: 34 });
         }
         if (metric === "pay" || metric === "total") {
             series.push({ name: metric === "pay" ? "需支付部分" : "利润部分", type: "bar",
@@ -4108,7 +4108,7 @@ function renderForecast() {
                     const i = ps[0].dataIndex, r = rows[i];
                     let s = "<b>未来 " + r.n + " 天（截至 " + r.endDate + "）</b><br/>";
                     s += '到期本金: <b style="color:#4a90e2;">' + fmt(r.principal) + "</b> UUSD（15天 " + fmt(r.p15) + " / 30天 " + fmt(r.p30) + "）<br/>";
-                    s += '到期利润: <b style="color:#ffb84d;">' + fmt(r.profit) + "</b> UUSD<br/>";
+                    s += '到期利润: <b style="color:#ff6b6b;">' + fmt(r.profit) + "</b> UUSD<br/>";
                     s += '本息合计: <b style="color:#ffb84d;">' + fmt(r.total) + "</b> UUSD · " + r.cnt + " 单<br/>";
                     s += '<hr style="border-color:#555;margin:5px 0;"/>';
                     s += '按 ' + ratio + '% 需支付: <b style="color:#ff6b6b;font-size:14px;">' + fmt(r.pay) + "</b> UUSD" +
@@ -4131,8 +4131,8 @@ function renderForecast() {
                 { name: "30天本金", type: "bar", stack: "a", data: rows.map(r => Number(r.p30.toFixed(2))),
                   itemStyle: { color: "#7e57c2" }, barMaxWidth: m ? 24 : 40 },
                 { name: "到期利润", type: "bar", stack: "a", data: rows.map(r => Number(r.profit.toFixed(2))),
-                  itemStyle: { color: "#ffb84d" }, barMaxWidth: m ? 24 : 40,
-                  label: { show: !m, position: "top", color: "#ffb84d", fontSize: 10, fontWeight: "bold",
+                  itemStyle: { color: "#ff6b6b" }, barMaxWidth: m ? 24 : 40,
+                  label: { show: !m, position: "top", color: "#ff6b6b", fontSize: 10, fontWeight: "bold",
                       formatter: p => { const r = rows[p.dataIndex]; return r.total > 0 ? fmt(r.total) : ""; } } },
                 { name: "需支付(" + ratio + "%)", type: "line", data: rows.map(r => Number(r.pay.toFixed(2))),
                   smooth: true, symbol: "circle", symbolSize: 7, lineStyle: { color: "#ff6b6b", width: 2.5 },
@@ -4157,7 +4157,7 @@ function renderForecast() {
         '<td data-label="15天本金">' + (r.p15 ? fmt(r.p15) + '<span class="muted"> (' + r.c15 + "单)</span>" : '<span class="mdash">-</span>') + "</td>" +
         '<td data-label="30天本金">' + (r.p30 ? fmt(r.p30) + '<span class="muted"> (' + r.c30 + "单)</span>" : '<span class="mdash">-</span>') + "</td>" +
         '<td data-label="到期本金合计 (UUSD)" class="amount-number">' + fmt(r.principal) + "</td>" +
-        '<td data-label="到期利润 (UUSD)" style="color:#51cf66;">' + fmt(r.profit) + "</td>" +
+        '<td data-label="到期利润 (UUSD)" style="color:#ff6b6b;">' + fmt(r.profit) + "</td>" +
         '<td data-label="本息合计 (UUSD)" style="color:#ffb84d;font-weight:bold;">' + fmt(r.total) + "</td>" +
         '<td data-label="按 ' + ratio + '% 需支付 (UUSD)" class="pay-cell">' + fmt(r.pay) + "</td>" +
         '<td data-label="其中 本金 / 利润" class="muted">' + fmt(r.payPrincipal) + " / " + fmt(r.payProfit) + "</td>" +
