@@ -2599,7 +2599,7 @@ function maturityOf(o) {
 }
 // 复投新单：优先用链上 previousOrderId，缺失时回落到复投时间窗配对结果
 function isReinvestNew(o) {
-    return !!(o && (Number(o.prevOrderId) > 0 || o.isRestakeNew));
+    return !!(o && (Number(o.prevOrderId || o.previousOrderId) > 0 || o.isRestakeNew));
 }
 // 区间现金流：实际入金（按质押日）、实际出金（按赎回日，本金+收益）、本金复投（按复投新单质押日）
 function cashflowBetween(from, to) {
@@ -2658,38 +2658,79 @@ function computeUpgrades() {
 
     const diag = { d15: 0, d30: 0, d15Marked: 0, d15Paired: 0, d15Paired30: 0, d15Unpaired: 0,
         d30Marked: 0, d30Paired: 0, d30Unpaired: 0, newCnt: 0, upCnt: 0, winHours: cfg.winHours };
-    const used = new Set();
-    const nowTs = Math.floor(Date.now() / 1000);
     diag.d15 = ALL_ORDERS.filter(o => o.periodDays === 15).length;
     diag.d30 = ALL_ORDERS.filter(o => o.periodDays === 30).length;
-    // 复投判定：15天 / 30天原单一视同仁，只要到期后同钱包在窗口内出现新单即视为复投
-    const origs = ALL_ORDERS.filter(o => o.stakeTs && maturityOf(o) <= nowTs + cfg.winSec)
-        .sort((a, b) => (a.maturityAt - b.maturityAt) || (a.stakeTs - b.stakeTs));
+    const exactMode = ALL_ORDERS.some(o => Object.prototype.hasOwnProperty.call(o, "prevOrderId") ||
+        Object.prototype.hasOwnProperty.call(o, "previousOrderId"));
+    if (!exactMode) {
+    // 复投判定（对齐日历墙/后台口径）：
+    // 原单必须是链上已复投(restaked)且有赎回时间的旧单；新单须在原单赎回后 7 天内，
+    // 先按本金/本息 5% 容差匹配，未匹配的再按时间先后兜底，每笔只配一次。
+    const REWIN = 7 * 86400, RTOL = 0.05;
+    diag.winHours = REWIN / 3600;
+    const oldByWallet = new Map();
+    ALL_ORDERS.forEach(o => {
+        if (!o.restaked) return;
+        const ut = Number(o.unstakeTs) || 0;
+        if (ut <= 0) return;
+        const k = wKey(o), amt = Number(o.amount) || 0;
+        if (!oldByWallet.has(k)) oldByWallet.set(k, []);
+        oldByWallet.get(k).push({ o: o, amt: amt, amtP: amt + (Number(o.profitUSDT) || 0), used: false });
+    });
+    oldByWallet.forEach(list => list.sort((a, b) => a.o.unstakeTs - b.o.unstakeTs));
 
-    origs.forEach(A => {
-        const matA = A.maturityAt, list = byWallet.get(wKey(A)) || [];
-        const cand = list.filter(B => B !== A && !used.has(B) && B.stakeTs > A.stakeTs &&
-            Math.abs(B.stakeTs - matA) <= cfg.winSec);
-        const score = B => Math.abs(B.stakeTs - matA) / Math.max(cfg.winSec, 1) +
-            Math.abs(B.amount - A.amount) / Math.max(A.amount, 1) * 0.3;
-        cand.sort((x, y) => score(x) - score(y));
-        const B = cand.length ? cand[0] : null;
-        if (B) {
-            used.add(B);
-            B.isRestakeNew = true; B.restakeFromOrder = String(A.orderId);
-            A.restakeNewOrder = String(B.orderId); A.restakeNewPeriod = B.periodDays;
-            A.restakeNewAmt = B.amount;
-            diag.newCnt++;
-            if (A.periodDays === 15) {
-                diag.d15Paired++;
-                if (B.periodDays === 30) diag.d15Paired30++;
-            } else diag.d30Paired++;
-        } else if (A.periodDays === 15) diag.d15Unpaired++;
-        else diag.d30Unpaired++;
-        if (A.restaked && A.periodDays === 15) diag.d15Marked++;
-        A.hasRestake = !!A.restaked || !!B;
-        const up = A.periodDays === 15 && A.hasRestake && !!B && B.periodDays === 30;
-        if (up) {
+    const newOrders = ALL_ORDERS.filter(o => Number(o.stakeTs) > 0)
+        .sort((a, b) => Number(a.stakeTs) - Number(b.stakeTs));
+    const matchOf = new Map();       // 新单 -> 旧单
+    const matchedNewOf = new Map();  // 旧单 -> 新单
+    const doMatch = strict => {
+        newOrders.forEach(B => {
+            if (matchOf.has(B)) return;
+            const list = oldByWallet.get(wKey(B)) || [];
+            const ts = Number(B.stakeTs) || 0, amt = Number(B.amount) || 0;
+            let best = null, bestDiff = Infinity;
+            list.forEach(c => {
+                if (c.used || c.o === B) return;
+                const ut = Number(c.o.unstakeTs) || 0;
+                if (ut > ts || ts - ut > REWIN) return;
+                if (strict) {
+                    const d1 = c.amt > 0 ? Math.abs(amt - c.amt) / c.amt : Infinity;
+                    const d2 = c.amtP > 0 ? Math.abs(amt - c.amtP) / c.amtP : Infinity;
+                    const diff = Math.min(d1, d2);
+                    if (diff > RTOL || diff >= bestDiff) return;
+                    bestDiff = diff; best = c;
+                } else if (!best) best = c;
+            });
+            if (!best) return;
+            best.used = true;
+            matchOf.set(B, best.o);
+            matchedNewOf.set(best.o, B);
+        });
+    };
+    doMatch(true); doMatch(false);
+
+    matchOf.forEach((A, B) => {
+        B.isRestakeNew = true; B.restakeFromOrder = String(A.orderId);
+        A.restakeNewOrder = String(B.orderId); A.restakeNewPeriod = B.periodDays;
+        A.restakeNewAmt = B.amount;
+        diag.newCnt++;
+        if (A.periodDays === 15) {
+            diag.d15Paired++;
+            if (B.periodDays === 30) diag.d15Paired30++;
+        } else diag.d30Paired++;
+    });
+
+    ALL_ORDERS.forEach(A => {
+        if (!A.restaked) return;
+        if ((Number(A.unstakeTs) || 0) <= 0) return;
+        A.hasRestake = true;
+        if (A.periodDays === 15) diag.d15Marked++; else diag.d30Marked++;
+        const B = matchedNewOf.get(A);
+        if (!B) {
+            if (A.periodDays === 15) diag.d15Unpaired++; else diag.d30Unpaired++;
+            return;
+        }
+        if (A.periodDays === 15 && B.periodDays === 30) {
             A.upgraded = true;
             A.upgradeMatch = (cfg.mode === "strict" ? "严格" : cfg.mode === "loose" ? "宽松" : "自动") +
                 "配对：15天原单到期 → 复投新单 30 天 #" + B.orderId;
@@ -2698,23 +2739,47 @@ function computeUpgrades() {
             diag.upCnt++;
         }
     });
-    ALL_ORDERS.forEach(o => { if (o.periodDays === 30 && o.restaked) diag.d30Marked++; });
-    // 有链上 previousOrderId 的新单一律视为复投新单，并回写原单的复投状态（不参与升级率统计）
-    const _byId = new Map(ALL_ORDERS.map(o => [String(o.orderId), o]));
-    ALL_ORDERS.forEach(o => {
-        const pid = Number(o.prevOrderId) || 0;
-        if (pid <= 0) return;
-        o.isRestakeNew = true;
-        const old = _byId.get(String(pid));
-        if (old) {
-            old.hasRestake = true;
-            if (!old.restakeNewOrder) {
-                old.restakeNewOrder = String(o.orderId);
-                old.restakeNewAmt = Number(o.amount) || 0;
-                old.restakeNewPeriod = o.periodDays;
+    }
+    // 精确模式：DEV 数据自带 previousOrderId，复投新单 = 旧单 ID > 0（不做时间窗猜测）
+    // 分母仍为 status 2/3（已赎回/已复投）的旧单本金；15天旧单 → 30天新单视为升级
+    if (exactMode) {
+        const _byId = new Map(ALL_ORDERS.map(o => [String(o.orderId), o]));
+        const _newOfOld = new Map();
+        ALL_ORDERS.forEach(B => {
+            const pid = Number(B.prevOrderId || B.previousOrderId) || 0;
+            if (pid <= 0) return;
+            B.isRestakeNew = true;
+            B.restakeFromOrder = String(pid);
+            diag.newCnt++;
+            const A = _byId.get(String(pid));
+            if (!A) return;
+            A.hasRestake = true;
+            A.restakeNewOrder = String(B.orderId);
+            A.restakeNewAmt = Number(B.amount) || 0;
+            A.restakeNewPeriod = B.periodDays;
+            _newOfOld.set(A, B);
+            if (A.periodDays === 15) {
+                diag.d15Paired++;
+                if (B.periodDays === 30) diag.d15Paired30++;
+            } else diag.d30Paired++;
+            if (A.periodDays === 15 && B.periodDays === 30) {
+                A.upgraded = true;
+                A.upgradeMatch = "链上溯源：15天原单 #" + A.orderId + " → 复投新单 30 天 #" + B.orderId;
+                A.upgradeFrom = String(B.orderId);
+                B.upgradedInto = String(A.orderId); B.isUpgradeNew = true;
+                diag.upCnt++;
             }
-        }
-    });
+        });
+        ALL_ORDERS.forEach(A => {
+            if (!A.restaked) return;
+            if ((Number(A.unstakeTs) || 0) <= 0) return;
+            A.hasRestake = true;
+            if (A.periodDays === 15) diag.d15Marked++; else diag.d30Marked++;
+            if (!_newOfOld.has(A)) {
+                if (A.periodDays === 15) diag.d15Unpaired++; else diag.d30Unpaired++;
+            }
+        });
+    }
     UPGRADE_DIAG = diag;
     return cfg;
 }
