@@ -3100,7 +3100,7 @@ function renderHomeKpis() {
         { v: bd.pool > 0 ? fmt(bd.pool) : "-", c: "#00bcd4", cls: "hl",
           w: lpf.high > 0 ? bd.pool / lpf.high * 100 : 0,
           l: "💧 LP 底池" + (lpf.high > 0 ? " · 高位 " + (bd.pool / lpf.high * 100).toFixed(0) + "%" : "") },
-        { v: fmt(f10.amtWithOverdue), c: dueColor(c10), cls: dueCls(c10), w: c10,
+        { v: fmt(f7.amtWithOverdue), c: dueColor(c7), cls: dueCls(c7), w: c7,
           l: "📅 7 天内到期本金 · 含逾期 · " + f7.cntWithOverdue + " 单 · 可兑付 " + coverTxt(c7) },
         { v: fmt(f15.amtWithOverdue), c: dueColor(c15), cls: dueCls(c15), w: c15,
           l: "📅 15 天内到期本金 · 含逾期 · " + f15.cntWithOverdue + " 单 · 可兑付 " + coverTxt(c15) },
