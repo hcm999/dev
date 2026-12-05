@@ -838,7 +838,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     <div class="toolbar">
         <span class="field">15天周期利润率<input type="number" id="rate15" value="22.5" step="0.1" min="0" style="width:64px;" onchange="onFcChange()">%</span>
         <span class="field">30天周期利润率<input type="number" id="rate30" value="60" step="0.1" min="0" style="width:64px;" onchange="onFcChange()">%</span>
-        <span class="field">到期兑付（提现）比例<input type="number" id="payRatio" value="50" step="1" min="0" max="100" style="width:64px;" onchange="onFcChange()">%</span>
+        <span class="field">到期兑付（提现）比例<input type="number" id="payRatio" value="100" step="1" min="0" max="100" style="width:64px;" onchange="onFcChange()">%</span>
         <label class="field"><input type="checkbox" id="fcIncludeOverdue" checked onchange="onFcChange()"> 计入已到期未赎回（逾期）</label>
         <button class="btn btn-ghost" onclick="onFcChange()">🔄 重算</button>
         <button class="btn btn-ghost" onclick="exportForecast()">⬇ 导出 CSV</button>
@@ -3089,8 +3089,9 @@ function renderHomeKpis() {
     let wt = { newCnt: 0, newAmt: 0, leftCnt: 0, leftAmt: 0 };
     try { wt = walletFlow(30).today; } catch (e) {}
 
-    // 三档到期本金（含逾期）相对底池的"吃水线"：决定卡片配色
-    const cover = a => bd.pool > 0 ? a / bd.pool * 100 : 0;
+    // 三档到期本金（含逾期）相对「可兑付金额」的占比：决定卡片配色
+    const cover = a => bd.redeemable > 0 ? a / bd.redeemable * 100 : (a > 0 ? 1000 : 0);
+    const coverTxt = c => c >= 1000 ? "∞" : c.toFixed(0) + "%";
     const c10 = cover(f10.amtWithOverdue), c15 = cover(f15.amtWithOverdue), c30 = cover(f30.amtWithOverdue);
     const dueCls  = c => (c >= 100 ? "danger" : (c >= 60 ? "hl" : ""));
     const dueColor = c => (c >= 100 ? "#ff6b6b" : (c >= 60 ? "#ffb84d" : "#ffd8a8"));
@@ -3100,11 +3101,11 @@ function renderHomeKpis() {
           w: lpf.high > 0 ? bd.pool / lpf.high * 100 : 0,
           l: "💧 LP 底池" + (lpf.high > 0 ? " · 高位 " + (bd.pool / lpf.high * 100).toFixed(0) + "%" : "") },
         { v: fmt(f10.amtWithOverdue), c: dueColor(c10), cls: dueCls(c10), w: c10,
-          l: "📅 10 天内到期本金 · 含逾期 · " + f10.cntWithOverdue + " 单 · 底池 " + c10.toFixed(0) + "%" },
+          l: "📅 7 天内到期本金 · 含逾期 · " + f7.cntWithOverdue + " 单 · 可兑付 " + coverTxt(c7) },
         { v: fmt(f15.amtWithOverdue), c: dueColor(c15), cls: dueCls(c15), w: c15,
-          l: "📅 15 天内到期本金 · 含逾期 · " + f15.cntWithOverdue + " 单 · 底池 " + c15.toFixed(0) + "%" },
+          l: "📅 15 天内到期本金 · 含逾期 · " + f15.cntWithOverdue + " 单 · 可兑付 " + coverTxt(c15) },
         { v: fmt(f30.amtWithOverdue), c: dueColor(c30), cls: dueCls(c30), w: c30,
-          l: "📅 30 天内到期本金 · 含逾期 · " + f30.cntWithOverdue + " 单 · 底池 " + c30.toFixed(0) + "%" },
+          l: "📅 30 天内到期本金 · 含逾期 · " + f30.cntWithOverdue + " 单 · 可兑付 " + coverTxt(c30) },
         { v: bd.pool > 0 ? bd.txtActive : "-",
           c: (bd.bActive >= 300 || bd.fused) ? "#ff6b6b" : "#ffb84d",
           cls: (bd.bActive >= 300 || bd.fused) ? "danger" : "hl",
