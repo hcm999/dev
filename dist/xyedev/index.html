@@ -889,7 +889,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     <!-- ===== 新增：未来 30 天逐日到期本金（第一列=到期未赎回本金） ===== -->
     <div class="chart-card" id="fcDailyWrap" style="margin-top:18px;background:rgba(10,16,30,.55);">
         <div class="chart-title">
-            <span>📅 未来 30 天到期本金</span>
+            <span id="fcDailyTitle">📅 未来 30 天到期本息（本金 + 利润）</span>
             <span class="muted" id="fcDailySub"></span>
         </div>
         <div class="toolbar">
@@ -909,6 +909,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
                 </select>
             </span>
             <label class="field"><input type="checkbox" id="fcDailyZero" onchange="renderForecastDaily()"> 显示空档日（0 也占列）</label>
+            <label class="field"><input type="checkbox" id="fcDailyProfit" checked onchange="renderForecastDaily()"> 显示利润（本金柱上叠加绿色利润，趋势线=本息）</label>
             <button class="btn btn-ghost" onclick="renderForecastDaily()">🔄 重算</button>
             <button class="btn btn-ghost" onclick="exportForecastDaily()">⬇ 导出逐日 CSV</button>
         </div>
@@ -3839,6 +3840,7 @@ function renderForecastDaily() {
     const metric = ($("fcDailyMetric") || {}).value || "principal";
     const showCum = (($("fcDailyCum") || {}).value || "1") === "1";
     const showZero = !!($("fcDailyZero") && $("fcDailyZero").checked);
+    const showProfit = !!($("fcDailyProfit") && $("fcDailyProfit").checked);
     const rows = showZero ? D.days : D.days.filter(r => r.principal > 0);
     const m = isM();
     const ratioPct = fcRatio() * 100;
@@ -3851,12 +3853,17 @@ function renderForecastDaily() {
         profit:    { key: r => r.profit,    name: "当日到期利润", color: "#ffb84d", unit: " UUSD", dec: 0 },
         cnt:       { key: r => r.cnt,       name: "到期单数", color: "#51cf66", unit: " 单", dec: 0 }
     }[metric];
+    const useProfit = showProfit && metric === "principal";
+    const _dcTitle = $("fcDailyTitle");
+    if (_dcTitle) _dcTitle.textContent = metric === "principal"
+        ? (useProfit ? "📅 未来 30 天到期本息（本金 + 利润）" : "📅 未来 30 天到期本金")
+        : "📅 未来 30 天到期分布 · " + MV.name;
 
     /* ---------- 副标题 ---------- */
     $("fcDailySub").innerHTML =
         "今日 " + formatDate(new Date(D.today0 * 1000)) + " · 第1列逾期存量 <b style=\"color:#ff9d9d;\">" + fmt(D.d0.principal) +
         "</b>（" + D.d0.cnt + " 单 / " + D.d0.walletCnt + " 地址，最长 " + D.d0.maxOverdueDays + " 天）" +
-        " · 未来30天到期 <b style=\"color:#8ff0b0;\">" + fmt(D.sum.principal) + "</b>" +
+        " · 未来30天到期" + (useProfit ? "本息" : "本金") + " <b style=\"color:#8ff0b0;\">" + fmt(useProfit ? D.sum.principal + D.sum.profit : D.sum.principal) + "</b>" +
         " · 峰值 " + (D.peakRow ? "<b style=\"color:#ffc266;\">D" + D.peakRow.i + " " + D.peakRow.date + " " + fmt(D.peak) + "</b>" : "—");
 
     /* ---------- 柱状图：D0 逾期 + D1..D30 分色堆叠 + 累计折线 ---------- */
@@ -3867,8 +3874,10 @@ function renderForecastDaily() {
         const v15 = [D.d0.p15].concat(rows.map(r => r.p15));
         const v30 = [D.d0.p30].concat(rows.map(r => r.p30));
         const vOt = [D.d0.pOther].concat(rows.map(r => r.pOther));
+        const vProfit = [D.d0.profit].concat(rows.map(r => r.profit));
         let cum = 0;
-        const cumArr = [cum = D.d0.principal].concat(rows.map(r => (cum += r.principal)));
+        const cumArr = [cum = (useProfit ? D.d0.principal + D.d0.profit : D.d0.principal)]
+            .concat(rows.map(r => (cum += (useProfit ? r.principal + r.profit : r.principal))));
         const dec = MV.dec;
         const tipFmt = p => {
             const r = p[0].dataIndex;
@@ -3881,7 +3890,8 @@ function renderForecastDaily() {
                 '<span style="color:#9ecbff;">├ 15天期 ' + fmt(obj.p15) + '（' + obj.c15 + '单）</span><br>' +
                 '<span style="color:#c9a5ff;">├ 30天期 ' + fmt(obj.p30) + '（' + obj.c30 + '单）</span><br>' +
                 '<span style="color:#9fb0c9;">└ 其他期 ' + fmt(obj.pOther) + '（' + obj.cOther + '单）</span><br>' +
-                '当日利润 <span style="color:#ffb84d;">' + fmt(obj.profit) + '</span> · 本息合计 ' + fmt(obj.total) + '<br>' +
+                '当日利润 <span style="color:#ffb84d;">' + fmt(obj.profit) + '</span> · 本息合计 ' + fmt(obj.total) +
+                (useProfit ? ' <span style="color:#8ff0b0;">（图中柱＝本金+利润）</span>' : '') + '<br>' +
                 '按 ' + ratioPct + '% 兑付 → 需付 <b style="color:#ff6b6b;">' + fmt(obj.pay) + '</b> · 续投留存 ' + fmt(obj.keep) +
                 (isD0 ? '<br><span style="color:#ff9d9d;">最长已逾期 ' + D.d0.maxOverdueDays + ' 天，最早到期 ' + formatDate(new Date(D.d0.oldestTs * 1000)) + '</span>'
                       : '<br><span style="color:rgba(255,255,255,.55);">累计至 D' + obj.i + '：' + fmt(cumArr[r]) + ' UUSD</span>') +
@@ -3893,6 +3903,10 @@ function renderForecastDaily() {
             { name: "30天期本金", type: "bar", stack: "p", data: v30, itemStyle: { color: "#7e57c2" }, barMaxWidth: 34 },
             { name: "其他期本金", type: "bar", stack: "p", data: vOt, itemStyle: { color: "rgba(255,255,255,.28)" }, barMaxWidth: 34 }
         ];
+        if (useProfit) {
+            series.push({ name: "利润（本息）", type: "bar", stack: "p", data: vProfit,
+                itemStyle: { color: "#51cf66", borderRadius: [3, 3, 0, 0] }, barMaxWidth: 34 });
+        }
         if (metric === "pay" || metric === "total") {
             series.push({ name: metric === "pay" ? "需支付部分" : "利润部分", type: "bar",
                 data: rows.map(r => metric === "pay" ? r.payProfit : r.profit),
@@ -3900,7 +3914,7 @@ function renderForecastDaily() {
                 label: { show: !m, color: "#ffb84d", fontSize: 9, position: "top", formatter: p => p.value > 0 ? fmt(p.value, 0) : "" } });
         }
         if (showCum) {
-            series.push({ name: "累计到期本金（含D0）", type: "line", yAxisIndex: 1, data: cumArr, smooth: true, symbolSize: 5,
+            series.push({ name: useProfit ? "累计到期本息（含D0）" : "累计到期本金（含D0）", type: "line", yAxisIndex: 1, data: cumArr, smooth: true, symbolSize: 5,
                 lineStyle: { color: "#ffc266", width: 2 }, itemStyle: { color: "#ffc266" },
                 areaStyle: { color: "rgba(255,194,102,.10)" } });
         }
@@ -3921,7 +3935,7 @@ function renderForecastDaily() {
                     }
                 } },
             yAxis: [
-                { type: "value", axisLabel: { show: !isM() }, name: MV.name, nameTextStyle: { color: "rgba(255,255,255,.55)", fontSize: 10 },
+                { type: "value", axisLabel: { show: !isM() }, name: useProfit ? "当日到期本息" : MV.name, nameTextStyle: { color: "rgba(255,255,255,.55)", fontSize: 10 },
                   axisLabel: { color: "rgba(255,255,255,.6)", fontSize: 10, formatter: v => v >= 10000 ? (v / 10000).toFixed(1) + "万" : v },
                   splitLine: { lineStyle: { color: "rgba(255,255,255,.07)" } } },
                 { type: "value", axisLabel: { show: !isM() }, name: "累计", show: showCum, nameTextStyle: { color: "#ffc266", fontSize: 10 },
