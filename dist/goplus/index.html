@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BSC 合约安全检测</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.9.0/dist/ethers.umd.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="hero">
+      <h1>🛡️ BSC 合约安全检测</h1>
+      <p>支持代币合约与通用合约（质押 / 挖矿 / 自定义）· 自动识别类型</p>
+    </header>
+
+    <section class="search-box">
+      <input id="addressInput" type="text" placeholder="输入 BSC 合约地址（0x...），代币或质押合约都可以" autocomplete="off" />
+      <button id="checkBtn">检测</button>
+    </section>
+
+    <details class="abi-box">
+      <summary>高级：粘贴合约 ABI（可选，开启参数级深度审查）</summary>
+      <textarea id="abiInput" spellcheck="false" placeholder='粘贴 ABI JSON 数组，例如：&#10;[{"inputs":[],"name":"uusd","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"}]'></textarea>
+      <p class="muted">未配置 BscScan API Key 时，粘贴官方 ABI 即可读取真实参数：收益率、特权地址、储备授权、合约余额等</p>
+
+      <details class="src-box">
+        <summary>源码静态审计：粘贴 Solidity 源码（可选）</summary>
+        <textarea id="sourceInput" spellcheck="false" placeholder='// 直接粘贴 .sol 源码全文，例如：&#10;// SPDX-License-Identifier: MIT&#10;pragma solidity ^0.8.20;&#10;contract Demo { ... }'></textarea>
+        <p class="muted">按规则扫描常见漏洞模式：tx.origin、未检查低层调用、重入顺序、缺失权限修饰、无限增发、可预测随机数、无限授权等</p>
+      </details>
+    </details>
+
+    <div id="statusBar" class="status-bar hidden"></div>
+
+    <main id="resultArea" class="result hidden">
+      <!-- 代币头部（仅代币模式） -->
+      <section class="card token-head" id="tokenHeadCard">
+        <div class="token-avatar" id="tokenAvatar">?</div>
+        <div class="token-head-main">
+          <div class="token-title">
+            <span id="headSymbol">-</span>
+            <span class="muted" id="headName">-</span>
+          </div>
+          <div class="token-addr">
+            <code id="info-address">-</code>
+            <button id="copyBtn" class="mini-btn">复制</button>
+          </div>
+          <div class="badge-row" id="headBadges"></div>
+        </div>
+      </section>
+
+      <!-- 通用合约头部（仅通用模式） -->
+      <section class="card contract-head hidden" id="contractHeadCard">
+        <div class="token-avatar" id="contractAvatar">C</div>
+        <div class="token-head-main">
+          <div class="token-title">
+            <span id="contractTitle">自定义合约</span>
+            <span class="tag neutral" id="contractType">通用</span>
+          </div>
+          <div class="token-addr">
+            <code id="generic-address">-</code>
+            <button id="copyBtn2" class="mini-btn">复制</button>
+          </div>
+          <div class="badge-row" id="contractBadges"></div>
+        </div>
+      </section>
+
+      <!-- 安全总览（共用） -->
+      <section class="card safety-overview">
+        <div class="safety-score-wrap">
+          <div id="safetyScore" class="safety-score">--</div>
+          <div id="safetyLabel" class="safety-label">等待检测</div>
+        </div>
+        <div class="safety-counts" id="safetyCounts">
+          <div class="count-box bad"><b id="cntBad">0</b><span>高危</span></div>
+          <div class="count-box warn"><b id="cntWarn">0</b><span>注意</span></div>
+          <div class="count-box ok"><b id="cntOk">0</b><span>通过</span></div>
+        </div>
+      </section>
+
+      <!-- 合约安全检测（共用） -->
+      <section class="card">
+        <h2>🔒 合约安全检测</h2>
+        <div class="checklist" id="safetyChecklist"><p class="muted">检测中…</p></div>
+      </section>
+
+      <!-- ========== 代币模式 ========== -->
+      <div id="tokenSections" class="section-group">
+        <section class="card">
+          <h2>💰 交易与税率</h2>
+          <div class="kv-list">
+            <div class="kv"><span>买入税</span><b id="info-buyTax">-</b></div>
+            <div class="kv"><span>卖出税</span><b id="info-sellTax">-</b></div>
+            <div class="kv"><span>转账税</span><b id="info-transferTax">-</b></div>
+            <div class="kv"><span>能否买入</span><b id="info-cannotBuy">-</b></div>
+            <div class="kv"><span>交易冷却机制</span><b id="info-cooldown">-</b></div>
+            <div class="kv"><span>反鲸鱼机制</span><b id="info-antiWhale">-</b></div>
+            <div class="kv"><span>滑点可修改</span><b id="info-slippage">-</b></div>
+            <div class="kv"><span>是否已上 DEX</span><b id="info-inDex">-</b></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>👑 合约权限 / 后门</h2>
+          <div class="kv-list">
+            <div class="kv"><span>合约创建者</span><code id="info-creator">-</code></div>
+            <div class="kv"><span>当前 Owner / 治理地址</span><code id="info-ownerAddr">-</code></div>
+            <div class="kv"><span>创建者持币占比</span><b id="info-creatorPercent">-</b></div>
+            <div class="kv"><span>账户数</span><b id="info-holders">-</b></div>
+            <div class="kv"><span>总供应量</span><b id="info-totalSupply">-</b></div>
+            <div class="kv"><span>源码开源</span><b id="info-openSource">-</b></div>
+            <div class="kv"><span>代理合约</span><b id="info-proxy">-</b></div>
+            <div class="kv"><span>可增发 (Mint)</span><b id="info-mintable">-</b></div>
+            <div class="kv"><span>有隐藏所有者</span><b id="info-hiddenOwner">-</b></div>
+            <div class="kv"><span>可夺回所有权</span><b id="info-takeBack">-</b></div>
+            <div class="kv"><span>Owner 可改余额</span><b id="info-ownerChangeBal">-</b></div>
+            <div class="kv"><span>自毁函数</span><b id="info-selfdestruct">-</b></div>
+            <div class="kv"><span>外部合约调用</span><b id="info-externalCall">-</b></div>
+            <div class="kv"><span>黑名单</span><b id="info-blacklist">-</b></div>
+            <div class="kv"><span>白名单</span><b id="info-whitelist">-</b></div>
+            <div class="kv"><span>可暂停转账</span><b id="info-pausable">-</b></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>🐋 前 10 持有者分布</h2>
+          <div class="holder-bar" id="holderBar"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>地址</th><th>占比</th><th>类型</th></tr></thead>
+              <tbody id="holderTable"><tr><td colspan="4" class="muted">检测中…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>💧 LP 流动池与锁定</h2>
+          <div class="kv-list" id="lpSummary"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>LP 地址</th><th>占比</th><th>锁定</th></tr></thead>
+              <tbody id="lpTable"><tr><td colspan="4" class="muted">检测中…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>🧪 Honeypot.is 二次验证（模拟买卖）</h2>
+          <div id="honeypotResult" class="kv-list"><p class="muted">检测中…</p></div>
+        </section>
+      </div>
+
+      <!-- ========== 通用合约模式 ========== -->
+      <div id="genericSections" class="section-group hidden">
+        <section class="card">
+          <h2>🧾 合约体检</h2>
+          <div class="kv-list">
+            <div class="kv"><span>地址类型</span><b id="g-type">-</b></div>
+            <div class="kv"><span>字节码大小</span><b id="g-codeSize">-</b></div>
+            <div class="kv"><span>源码验证</span><b id="g-verified">-</b></div>
+            <div class="kv"><span>函数数量</span><b id="g-fnCount">-</b></div>
+            <div class="kv"><span>合约 BNB 余额</span><b id="g-balance">-</b></div>
+            <div class="kv"><span>是否可升级代理</span><b id="g-proxy">-</b></div>
+            <div class="kv"><span>实现合约地址</span><code id="g-impl">-</code></div>
+            <div class="kv"><span>代理管理员</span><code id="g-admin">-</code></div>
+            <div class="kv"><span>当前 Owner / 管理地址</span><code id="g-ownerAddr">-</code></div>
+            <div class="kv"><span>可读管理员接口</span><b id="g-permCount">-</b></div>
+            <div class="kv"><span>是否最小代理(EIP-1167)</span><b id="g-minimal">-</b></div>
+            <div class="kv"><span>含 DELEGATECALL</span><b id="g-delegatecall">-</b></div>
+            <div class="kv"><span>含 SELFDESTRUCT</span><b id="g-selfdestruct">-</b></div>
+            <div class="kv"><span>含 CREATE2</span><b id="g-create2">-</b></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>👑 权限与资金风险函数</h2>
+          <div class="kv-list" id="g-risks"><p class="muted">分析中…</p></div>
+        </section>
+
+        <section class="card">
+          <h2>⚙️ 合约功能列表（对外可调用函数）</h2>
+          <p class="muted" id="fnHint">函数名由字节码选择器 + 4byte 数据库解析，未开源合约同样适用；中文说明按函数命名推断，仅供参考</p>
+          <div class="table-wrap">
+            <table class="data-table fn-table">
+              <thead><tr><th>函数</th><th>中文说明</th><th>选择器</th><th>风险</th></tr></thead>
+              <tbody id="fnTable"><tr><td colspan="4" class="muted">解析中…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>🕵️ 隐藏权限 / 硬编码地址探测</h2>
+          <div class="kv-list" id="g-hidden"><p class="muted">探测中…</p></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>来源</th><th>地址</th><th>账户类型</th><th>ABI 声明</th></tr></thead>
+              <tbody id="hiddenTable"><tr><td colspan="4" class="muted">探测中…</td></tr></tbody>
+            </table>
+          </div>
+          <p class="muted" style="margin-top:10px">对 25 个常见权限接口（owner / admin / governance / serverSigner 等）逐个发起链上调用，即使 ABI 未导出也能读到值；未开源合约同样适用。</p>
+        </section>
+
+        <section class="card">
+          <h2>🚨 地址恶意画像（GoPlus）</h2>
+          <div class="kv-list" id="g-malicious"><p class="muted">查询中…</p></div>
+        </section>
+
+        <!-- 质押 / 收益合约专项 -->
+        <section class="card hidden" id="stakeCard">
+          <h2>💎 质押 / 收益合约专项审查</h2>
+          <div class="kv-list" id="stakeSummary"></div>
+
+          <div class="sub-title">收益率与产品</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>产品</th><th>周期</th><th>周期总收益</th><th>折合年化</th><th>评级</th></tr></thead>
+              <tbody id="stakeRates"><tr><td colspan="5" class="muted">-</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="sub-title">特权角色与资金去向</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>角色</th><th>地址</th><th>账户类型</th></tr></thead>
+              <tbody id="stakeRoles"><tr><td colspan="3" class="muted">-</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="sub-title">合约资金与兑付能力</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>资产</th><th>合约余额</th><th>说明</th></tr></thead>
+              <tbody id="stakeFunds"><tr><td colspan="3" class="muted">-</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="sub-title">专项风险</div>
+          <div class="checklist" id="stakeRisks"></div>
+        </section>
+      </div>
+
+      <!-- 源码静态审计（共用） -->
+      <section class="card hidden" id="srcCard">
+        <h2>🧪 源码静态审计</h2>
+        <div class="kv-list" id="srcSummary"></div>
+        <div class="checklist" id="srcFindings"></div>
+        <p class="muted" style="margin-top:12px">规则扫描为启发式检查，用于快速定位可疑写法，不能替代专业审计（Slither / 人工推演）。</p>
+      </section>
+
+      <section class="card actions">
+        <a id="link-bscscan" target="_blank" rel="noopener">BscScan ↗</a>
+        <a id="link-honeypot" target="_blank" rel="noopener">Honeypot.is ↗</a>
+        <a id="link-dexscreener" target="_blank" rel="noopener">DexScreener ↗</a>
+        <a id="link-goplus" target="_blank" rel="noopener">GoPlus ↗</a>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>数据来源：GoPlus Security API · Honeypot.is · BSC RPC · 4byte.directory</p>
+      <p class="muted">本工具仅供参考，不构成投资建议。请务必 DYOR。</p>
+    </footer>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

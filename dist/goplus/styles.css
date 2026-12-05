@@ -1,0 +1,244 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0f1222;
+  --bg2: #1a1e3a;
+  --card: #222750;
+  --border: #2f3466;
+  --text: #e8eaf2;
+  --muted: #8a8fb8;
+  --primary: #f3ba2f;
+  --success: #22c55e;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+}
+
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: radial-gradient(ellipse at top, #1a1e3a 0%, #0f1222 70%);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+.app { max-width: 880px; margin: 0 auto; padding: 32px 20px 60px; }
+
+.hero { text-align: center; margin-bottom: 28px; }
+.hero h1 { font-size: 28px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+.hero p { color: var(--muted); font-size: 14px; }
+
+.search-box {
+  display: flex; gap: 10px; margin-bottom: 20px;
+  background: var(--bg2); padding: 10px; border-radius: 14px;
+  border: 1px solid var(--border);
+}
+.search-box input {
+  flex: 1; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px; color: var(--text);
+  font-size: 14px; font-family: "SF Mono", Consolas, monospace;
+  outline: none; transition: border-color 0.2s;
+}
+.search-box input:focus { border-color: var(--primary); }
+.search-box button {
+  background: var(--primary); color: #111; border: none;
+  border-radius: 10px; padding: 0 28px; font-size: 15px;
+  font-weight: 700; cursor: pointer; transition: transform 0.15s, opacity 0.2s; white-space: nowrap;
+}
+.search-box button:hover { opacity: 0.9; }
+.search-box button:active { transform: scale(0.97); }
+.search-box button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.status-bar { padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 14px; text-align: center; }
+.status-bar.info { background: #1e2a5a; color: #93c5fd; }
+.status-bar.error { background: #3f1d1d; color: #fca5a5; }
+.status-bar.hidden { display: none; }
+
+.result { display: flex; flex-direction: column; gap: 16px; }
+.result.hidden { display: none; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+.card h2 { font-size: 16px; margin-bottom: 14px; font-weight: 600; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+
+.safety-overview { display: flex; align-items: center; gap: 24px; background: linear-gradient(135deg, var(--card) 0%, #2a2f5e 100%); }
+.safety-score-wrap { text-align: center; min-width: 120px; }
+.safety-score {
+  width: 110px; height: 110px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; font-weight: 800; background: var(--bg);
+  border: 4px solid var(--muted); margin: 0 auto;
+}
+.safety-score.safe { border-color: var(--success); color: var(--success); }
+.safety-score.warn { border-color: var(--warn); color: var(--warn); }
+.safety-score.danger { border-color: var(--danger); color: var(--danger); }
+.safety-label { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.safety-tips { flex: 1; font-size: 14px; color: var(--text); }
+.safety-tips ul { padding-left: 20px; }
+.safety-tips li { margin-bottom: 4px; }
+
+/* 代币头部 */
+.token-head { display: flex; align-items: center; gap: 16px; }
+.token-avatar {
+  width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--primary), #e08b00);
+  color: #111; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 18px;
+}
+.token-head-main { flex: 1; min-width: 0; }
+.token-title { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 8px; }
+.token-title .muted { font-size: 13px; font-weight: 400; }
+.token-addr { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.token-addr code { font-size: 12px; color: var(--muted); font-family: "SF Mono", Consolas, monospace; word-break: break-all; }
+.mini-btn {
+  background: var(--bg2); border: 1px solid var(--border); color: var(--muted);
+  border-radius: 6px; padding: 2px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0;
+}
+.mini-btn:hover { color: var(--primary); border-color: var(--primary); }
+.badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* 统计计数 */
+.safety-counts { display: flex; gap: 10px; flex-wrap: wrap; }
+.count-box {
+  flex: 1; min-width: 72px; text-align: center; padding: 12px 8px;
+  background: var(--bg); border-radius: 10px; border: 1px solid var(--border);
+}
+.count-box b { display: block; font-size: 24px; font-weight: 800; }
+.count-box span { font-size: 12px; color: var(--muted); }
+.count-box.bad b { color: var(--danger); }
+.count-box.warn b { color: var(--warn); }
+.count-box.ok b { color: var(--success); }
+
+/* 检测清单补充 */
+.check-main { flex: 1; min-width: 0; padding-right: 12px; }
+.check-title { font-weight: 600; font-size: 14px; }
+.check-item .tag { flex-shrink: 0; }
+
+/* 持有者分布条 */
+.holder-bar {
+  display: flex; height: 14px; border-radius: 7px; overflow: hidden;
+  margin-bottom: 16px; background: var(--bg);
+}
+.bar-seg { height: 100%; }
+
+/* 数据表格 */
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th {
+  text-align: left; padding: 8px 10px; color: var(--muted);
+  font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--border);
+}
+.data-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.data-table tr:last-child td { border-bottom: none; }
+.data-table code { font-family: "SF Mono", Consolas, monospace; font-size: 12px; word-break: break-all; }
+.data-table .tag { font-size: 11px; padding: 1px 6px; }
+
+/* 函数功能说明列 */
+.fn-table { min-width: 640px; }
+.fn-table td.fn-desc { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.fn-kind {
+  display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px;
+  font-size: 11px; line-height: 1.6; white-space: nowrap;
+}
+.fn-kind.read { background: rgba(34,197,94,0.12); color: #4ade80; }
+.fn-kind.write { background: rgba(245,158,11,0.12); color: #fbbf24; }
+.fn-amb {
+  margin-left: 6px; padding: 0 4px; border: 1px solid rgba(245,158,11,0.4);
+  border-radius: 4px; color: var(--warn); font-size: 10px; cursor: help;
+}
+
+/* 通用合约模式 */
+.section-group { display: contents; }
+.section-group.hidden { display: none; }
+.hidden { display: none !important; }
+.contract-head.hidden { display: none; }
+#g-risks .kv { align-items: flex-start; }
+#g-risks .kv span { flex: 1; min-width: 0; }
+#g-risks small { font-size: 11px; }
+#fnHint { margin-bottom: 10px; }
+
+/* ABI 输入 */
+.abi-box {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
+  padding: 12px 16px; margin-bottom: 18px; font-size: 13px;
+}
+.abi-box summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.abi-box summary:hover { color: var(--primary); }
+.abi-box textarea {
+  width: 100%; min-height: 120px; margin-top: 10px; padding: 12px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-family: "SF Mono", Consolas, monospace; font-size: 12px;
+  resize: vertical; outline: none;
+}
+.abi-box textarea:focus { border-color: var(--primary); }
+.abi-box p { margin-top: 8px; }
+
+/* 质押专项 */
+.sub-title {
+  margin: 18px 0 10px; font-size: 13px; font-weight: 600;
+  color: var(--muted); padding-left: 8px; border-left: 3px solid var(--primary);
+}
+#stakeCard .data-table { margin-bottom: 4px; }
+
+/* 源码审计 */
+.src-box { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.src-box summary { cursor: pointer; color: var(--muted); }
+.src-box summary:hover { color: var(--primary); }
+.src-box textarea { min-height: 160px; }
+#srcFindings .check-item .snippet {
+  margin-top: 6px; padding: 6px 8px; background: var(--bg);
+  border-radius: 6px; font-family: "SF Mono", Consolas, monospace;
+  font-size: 11px; color: var(--muted); overflow-x: auto; white-space: pre;
+}
+
+.kv-list { display: grid; gap: 10px; }
+.kv {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 14px;
+}
+.kv:last-child { border-bottom: none; }
+.kv span { color: var(--muted); }
+.kv b { color: var(--text); font-weight: 600; max-width: 60%; text-align: right; word-break: break-all; }
+.kv code {
+  background: var(--bg); padding: 3px 8px; border-radius: 6px;
+  font-family: "SF Mono", Consolas, monospace; font-size: 12px;
+  max-width: 60%; text-align: right; word-break: break-all;
+}
+
+.tag { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+.tag.ok { background: rgba(34,197,94,0.15); color: var(--success); }
+.tag.warn { background: rgba(245,158,11,0.15); color: var(--warn); }
+.tag.bad { background: rgba(239,68,68,0.15); color: var(--danger); }
+.tag.neutral { background: rgba(138,143,184,0.15); color: var(--muted); }
+
+.checklist { display: grid; gap: 8px; }
+.check-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; background: var(--bg); border-radius: 8px;
+  border-left: 3px solid var(--muted); font-size: 14px;
+}
+.check-item.ok { border-left-color: var(--success); }
+.check-item.warn { border-left-color: var(--warn); }
+.check-item.bad { border-left-color: var(--danger); }
+.check-item .desc { color: var(--muted); font-size: 12px; }
+
+.muted { color: var(--muted); font-size: 13px; }
+
+.actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.actions a {
+  flex: 1; min-width: 160px; text-align: center; padding: 12px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--primary); text-decoration: none; font-weight: 600; font-size: 14px; transition: background 0.2s;
+}
+.actions a:hover { background: var(--bg); }
+
+.footer { text-align: center; margin-top: 32px; font-size: 12px; color: var(--muted); }
+.footer p { margin-bottom: 4px; }
+
+@media (max-width: 600px) {
+  .hero h1 { font-size: 22px; }
+  .safety-overview { flex-direction: column; text-align: center; }
+  .kv { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .kv b, .kv code { max-width: 100%; text-align: left; }
+  .search-box { flex-direction: column; }
+  .search-box button { padding: 12px; }
+  .token-head { align-items: flex-start; }
+}
