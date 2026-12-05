@@ -3082,8 +3082,8 @@ function renderHomeKpis() {
     const t = calcTotals(), g = GLOBAL || {};
     const bd = bubbleData();
     const lpf = lpFuseData();
-    let f10 = { amtWithOverdue: 0, cntWithOverdue: 0 }, f15 = { amtWithOverdue: 0, cntWithOverdue: 0 }, f30 = { amtWithOverdue: 0, cntWithOverdue: 0 };
-    try { f10 = futurePayout(10, true); f15 = futurePayout(15, true); f30 = futurePayout(30, true); } catch (e) {}
+    let f7 = { amtWithOverdue: 0, cntWithOverdue: 0 }, f15 = { amtWithOverdue: 0, cntWithOverdue: 0 }, f30 = { amtWithOverdue: 0, cntWithOverdue: 0 };
+    try { f7 = futurePayout(7, true); f15 = futurePayout(15, true); f30 = futurePayout(30, true); } catch (e) {}
     let day = { rate: 0, upRate: 0, label: "—", unstakedAmt: 0, hasDue: false };
     try { day = dailyRatesFromOrders(displayDayWindow()); } catch (e) {}
     let wt = { newCnt: 0, newAmt: 0, leftCnt: 0, leftAmt: 0 };
@@ -3092,7 +3092,7 @@ function renderHomeKpis() {
     // 三档到期本金（含逾期）相对「可兑付金额」的占比：决定卡片配色
     const cover = a => bd.redeemable > 0 ? a / bd.redeemable * 100 : (a > 0 ? 1000 : 0);
     const coverTxt = c => c >= 1000 ? "∞" : c.toFixed(0) + "%";
-    const c10 = cover(f10.amtWithOverdue), c15 = cover(f15.amtWithOverdue), c30 = cover(f30.amtWithOverdue);
+    const c7 = cover(f7.amtWithOverdue), c15 = cover(f15.amtWithOverdue), c30 = cover(f30.amtWithOverdue);
     const dueCls  = c => (c >= 100 ? "danger" : (c >= 60 ? "hl" : ""));
     const dueColor = c => (c >= 100 ? "#ff6b6b" : (c >= 60 ? "#ffb84d" : "#ffd8a8"));
 
