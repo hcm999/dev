@@ -981,7 +981,7 @@ function formatEther(val, decimals = 18) {
 function formatTime(ts) {
   if (!ts || ts === '0') return '--';
   const d = new Date(Number(ts) * 1000);
-  return d.toLocaleString('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+  return d.toLocaleString('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' });
 }
 
 function getStatusText(status) {
@@ -1054,7 +1054,7 @@ function updatePreview() {
   const days = selectedProduct === 0 ? 15 : 30;
   const end = new Date(Date.now() + days * 86400 * 1000);
   $('previewEndTime').textContent = end.toLocaleString('zh-CN', {
-    year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'
+    year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'
   });
 }
 
@@ -1418,7 +1418,7 @@ function renderOrderList() {
   let html = '';
   for (const o of filtered) {
     const status = o.status;
-    const isMatured = o.endTime > 0 && o.endTime < now;
+    const isMatured = o.endTime > 0 && o.endTime <= now;
     const canRedeem = status === OrderStatus.Staking && isMatured;
     const canReinvest = status === OrderStatus.Redeemed && o.nextOrderId === 0;
 
@@ -1475,7 +1475,7 @@ function renderStakeRecords() {
   let html = '';
   for (const o of filtered) {
     const status = o.status;
-    const isMatured = o.endTime > 0 && o.endTime < now;
+    const isMatured = o.endTime > 0 && o.endTime <= now;
     const canRedeem = status === OrderStatus.Staking && isMatured;
     const canReinvest = status === OrderStatus.Redeemed && o.nextOrderId === 0;
 
@@ -1512,6 +1512,22 @@ function renderStakeRecords() {
   }
   $('stakeRecords').innerHTML = html;
 }
+
+// 到期自动刷新：每秒检查是否有订单跨过到期时间，跨过则自动重渲染（无需手动刷新）
+let _orderMaturityKey = '';
+setInterval(() => {
+  if (!allOrders || allOrders.length === 0) return;
+  const now = Math.floor(Date.now() / 1000);
+  const key = allOrders
+    .filter(o => o.status === OrderStatus.Staking && o.endTime > 0 && o.endTime <= now)
+    .map(o => o.id)
+    .join(',');
+  if (key !== _orderMaturityKey) {
+    _orderMaturityKey = key;
+    renderOrderList();
+    renderStakeRecords();
+  }
+}, 1000);
 
 // ================================================================
 // 个人统计
@@ -1634,7 +1650,7 @@ window.batchRedeem = async function() {
 
   const now = Math.floor(Date.now() / 1000);
   const matured = allOrders.filter(o =>
-    o.status === OrderStatus.Staking && o.endTime > 0 && o.endTime < now
+    o.status === OrderStatus.Staking && o.endTime > 0 && o.endTime <= now
   );
   if (matured.length === 0) { showToast('提示', '没有可赎回的订单', 'info'); return; }
   showToast('⏳ 批量赎回', `正在赎回 ${matured.length} 个订单...`, 'info');
