@@ -281,7 +281,7 @@ body {
 
 <div class="app-container">
   <header class="top-header">
-    <div class="logo">ANG <a href="https://www.agentwin.info/#/?code=AXJ4ET" target="_blank" style="font-weight:300;-webkit-text-fill-color:#4f8cff;color:#4f8cff;font-size:14px;text-decoration:none;">🟢 前往官方dapp</a></div>
+    <div class="logo">ANG <a href="https://www.agentwin.vip/#/?code=SSWY38" target="_blank" style="font-weight:300;-webkit-text-fill-color:#4f8cff;color:#4f8cff;font-size:14px;text-decoration:none;">🟢 前往官方dapp</a></div>
     <div class="header-actions">
       <span class="network-badge" id="networkBadge">未连接</span>
       <span class="wallet-address" id="walletAddress"></span>
@@ -641,7 +641,7 @@ function formatUnits(val, decimals = 18, digits = 2) {
 function formatTime(ts) {
   if (!ts || ts === 0) return '--';
   const d = new Date(Number(ts) * 1000);
-  return d.toLocaleString('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+  return d.toLocaleString('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' });
 }
 
 function getProductText(periodDays) {
@@ -653,10 +653,14 @@ function shortenAddress(addr) {
   return addr.slice(0, 2) + '...' + addr.slice(-6);
 }
 
+function isMaturedByTime(order) {
+  return order.maturityTime > 0 && order.maturityTime * 1000 <= Date.now();
+}
+
 function getStatusText(order) {
   if (order.restaked) return '已复投';
   if (order.unstaked) return '已赎回';
-  if (order.canUnstake) return '🔴 已到期';
+  if (order.canUnstake || isMaturedByTime(order)) return '🔴 已到期';
   return '质押中';
 }
 
@@ -702,7 +706,7 @@ async function updatePreview() {
   const days = selectedProduct;
   const end = new Date(Date.now() + days * 86400 * 1000);
   $('previewEndTime').textContent = end.toLocaleString('zh-CN', {
-    year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'
+    year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'
   });
 }
 
@@ -1092,8 +1096,7 @@ function renderOrderList() {
   const now = Math.floor(Date.now() / 1000);
   let html = '';
   for (const o of filtered) {
-    const isMatured = o.maturityTime > 0 && o.maturityTime < now;
-    const canRedeem = o.canUnstake;
+    const canRedeem = o.canUnstake || isMaturedByTime(o);
     const canReinvest = o.canRestake;
     const principalDisplay = formatUnits(o.amount, usdtDecimals, 2);
     const profitDisplay = formatUnits(o.totalProfitUSDT, usdtDecimals, 2);
@@ -1145,7 +1148,7 @@ function renderStakeRecords() {
   const now = Math.floor(Date.now() / 1000);
   let html = '';
   for (const o of filtered) {
-    const canRedeem = o.canUnstake;
+    const canRedeem = o.canUnstake || isMaturedByTime(o);
     const canReinvest = o.canRestake;
     const principalDisplay = formatUnits(o.amount, usdtDecimals, 2);
     const profitDisplay = formatUnits(o.totalProfitUSDT, usdtDecimals, 2);
@@ -1179,6 +1182,21 @@ function renderStakeRecords() {
   }
   $('stakeRecords').innerHTML = html;
 }
+
+// 到期自动刷新：每秒检查是否有订单跨过到期时间，跨过则自动重渲染（无需手动刷新）
+let _orderMaturityKey = '';
+setInterval(() => {
+  if (!allOrders || allOrders.length === 0) return;
+  const key = allOrders
+    .filter(o => !o.unstaked && !o.restaked && isMaturedByTime(o))
+    .map(o => o.index)
+    .join(',');
+  if (key !== _orderMaturityKey) {
+    _orderMaturityKey = key;
+    renderOrderList();
+    renderStakeRecords();
+  }
+}, 1000);
 
 // ================================================================
 // 个人统计
@@ -1280,7 +1298,7 @@ window.batchRedeem = async function() {
   if (!stakingContract || !userAddress) { showToast('提示', '请先连接钱包', 'warning'); return; }
 
   const now = Math.floor(Date.now() / 1000);
-  const matured = allOrders.filter(o => o.canUnstake && !o.unstaked && !o.restaked);
+  const matured = allOrders.filter(o => (o.canUnstake || isMaturedByTime(o)) && !o.unstaked && !o.restaked);
   if (matured.length === 0) { showToast('提示', '没有可赎回的订单', 'info'); return; }
   showToast('⏳ 批量赎回', `正在赎回 ${matured.length} 个订单...`, 'info');
   let success = 0;
