@@ -767,11 +767,12 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     <button class="nav-btn" data-nav="home" onclick="switchPage('home')">🏠 首页</button>
     <button class="nav-btn" data-nav="cashflow" onclick="switchPage('cashflow')">💰 每日进出账</button>
     <button class="nav-btn active" data-nav="stake" onclick="switchPage('stake')">📊 质押情况</button>
-    <button class="nav-btn" data-nav="redeem" onclick="switchPage('redeem')">📋 赎回记录</button>
+    <button class="nav-btn" data-nav="redeemlog" onclick="switchPage('redeemlog')">📋 赎回记录</button>
     <button class="nav-btn" data-nav="reinvest" onclick="switchPage('reinvest')">🔁 复投记录</button>
     <button class="nav-btn" data-nav="forecast" onclick="switchPage('forecast')">💰 未来到期资金</button>
     <button class="nav-btn" data-nav="rank" onclick="switchPage('rank')">🏆 大户排名</button>
     <button class="nav-btn" data-nav="orders" onclick="switchPage('orders')">📋 订单总详情</button>
+    <button class="nav-btn" data-nav="redeem" onclick="switchPage('redeem')">📋 当日赎回详情</button>
     <button class="nav-btn" data-nav="overdue" onclick="switchPage('overdue')">⏰ 已到期未赎回</button>
     <button class="nav-btn" data-nav="whitelist" onclick="switchPage('whitelist')">🪙 持币地址监控</button>
     <button class="nav-btn" data-nav="overview" onclick="switchPage('overview')">📐 数据总览 / 对账</button>
@@ -933,9 +934,9 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     <div class="quick-card" onclick="switchPage('stake')"><span class="qi">📊</span>
         <div class="qt">质押情况</div>
         <span class="qgo">查看质押情况 →</span></div>
-    <div class="quick-card" onclick="switchPage('redeem')"><span class="qi">📋</span>
-        <div class="qt">当日赎回订单详情</div>
-        <span class="qgo">查看赎回明细 →</span></div>
+    <div class="quick-card" onclick="switchPage('redeemlog')"><span class="qi">📊</span>
+        <div class="qt">赎回记录</div>
+        <span class="qgo">查看赎回记录 →</span></div>
     <div class="quick-card" onclick="switchPage('forecast')"><span class="qi">💰</span>
         <div class="qt">未来到期资金</div>
         <span class="qgo">查看兑付测算 →</span></div>
@@ -945,9 +946,15 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     <div class="quick-card" onclick="switchPage('orders')"><span class="qi">📋</span>
         <div class="qt">订单总详情</div>
         <span class="qgo">查看订单明细 →</span></div>
+    <div class="quick-card" onclick="switchPage('redeem')"><span class="qi">📅</span>
+        <div class="qt">当日到期订单详情</div>
+        <span class="qgo">查看到期明细 →</span></div>
     <div class="quick-card" onclick="switchPage('overdue')"><span class="qi">⏰</span>
         <div class="qt">已到期未赎回</div>
         <span class="qgo">查看逾期列表 →</span></div>
+    <div class="quick-card" onclick="switchPage('whitelist')"><span class="qi">📊</span>
+        <div class="qt">持币地址</div>
+        <span class="qgo">持币地址监控 →</span></div>
     <div class="quick-card" onclick="switchPage('overview')"><span class="qi">📐</span>
         <div class="qt">数据总览 / 对账</div>
         <span class="qgo">查看对账校验 →</span></div>
@@ -1630,7 +1637,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
 
 <div class="timeline-section redeem-section" id="redeemSection" data-page="redeem">
     <div class="section-title">
-        <span>📋 当天赎回订单</span>
+        <span>📅 当日到期订单（按到期日）</span>
         <span class="muted" id="redeemSub"></span>
     </div>
     <div class="toolbar" style="align-items:center;">
@@ -1665,6 +1672,30 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
         <tbody id="redeemBody"></tbody>
     </table></div>
     <div class="muted" id="redeemTip" style="margin-top:10px;"></div>
+</div>
+
+<div class="timeline-section redeem-section" id="redeemLogSection" data-page="redeemlog">
+    <div class="section-title">
+        <span>📋 赎回记录（按实际赎回时间）</span>
+        <span class="muted" id="rlSub"></span>
+    </div>
+    <div class="toolbar" style="align-items:center;">
+        <span class="field">赎回日期
+            <select id="rlDate" onchange="renderRedeemLogTable()" style="min-width:158px;"></select>
+        </span>
+        <input class="search-box" id="rlSearch" placeholder="搜索地址 / 原订单ID / 新订单ID…" oninput="renderRedeemLogTable()">
+        <button class="btn btn-ghost" onclick="exportRedeemLog()">⬇ 导出 CSV</button>
+    </div>
+    <div class="stats-grid" id="rlKpis" style="margin-bottom:14px;"></div>
+    <div class="table-wrapper" style="max-height:540px;"><table class="grid redeem-grid">
+        <thead><tr>
+            <th>#</th><th>地址</th><th>本金</th><th>收益</th><th>合计</th>
+            <th>是否复投</th><th>复投订单天数</th><th>原订单ID</th><th>原订单周期</th>
+            <th>到期时间</th><th>赎回时间</th><th>是否升级</th>
+        </tr></thead>
+        <tbody id="rlBody"></tbody>
+    </table></div>
+    <div class="muted" id="rlTip" style="margin-top:10px;">口径：按链上实际赎回时间（unstakeTs）统计当天所有赎回订单，包含之前已到期、今天才赎回的。</div>
 </div>
 
 <div class="wallet-section" id="reinvestSection" data-page="reinvest">
@@ -4038,7 +4069,7 @@ function aggregateCtxDay(x, win) {
     return { st: st, du: du };
 }
 
-const PAGE_NAMES = ["home", "cashflow", "stake", "redeem", "reinvest", "forecast", "rank", "orders", "overdue", "whitelist", "overview"];
+const PAGE_NAMES = ["home", "cashflow", "stake", "redeem", "redeemlog", "reinvest", "forecast", "rank", "orders", "overdue", "whitelist", "overview"];
 let CURRENT_PAGE = "home";
 function switchPage(name, fromHash) {
     if (PAGE_NAMES.indexOf(name) < 0) name = "home";
@@ -4065,6 +4096,7 @@ function switchPage(name, fromHash) {
             else if (name === "cashflow") renderCashflowPage();
             else if (name === "stake") renderMain();
             else if (name === "redeem") renderRedeemTable();
+            else if (name === "redeemlog") renderRedeemLogTable();
             else if (name === "reinvest") renderReinvestTable();
             else if (name === "forecast") { renderForecast(); renderForecastDaily(); }
             else if (name === "rank") renderCharts();
@@ -6479,6 +6511,121 @@ function renderRedeemTable() {
         }).join("");
     }
 }
+// ============ 赎回记录：按链上实际赎回时间(unstakeTs)统计当天所有赎回订单，含之前到期、今天才赎回的 ============
+function rlUnstakeDateStr(o) { return tsToDateStr(o.unstakeTs); }
+function initRedeemLogDates() {
+    const el = $("rlDate");
+    if (!el) return;
+    const prev = el.value;
+    const set = new Set(ALL_ORDERS.filter(o => o.unstakeTs > 0).map(rlUnstakeDateStr));
+    const days = Array.from(set).sort().reverse();
+    const today = tsToDateStr(Math.floor(Date.now() / 1000));
+    let html = '<option value="all">全部日期</option>';
+    days.forEach(d => { html += '<option value="' + d + '">' + d + "</option>"; });
+    el.innerHTML = html;
+    let pick = prev || "";
+    if (pick !== "all" && days.indexOf(pick) < 0) pick = "";
+    if (!pick) pick = days.indexOf(today) >= 0 ? today : (days[0] || "all");
+    el.value = pick;
+}
+function buildRedeemLogRows() {
+    const sel = (($("rlDate") || {}).value) || "all";
+    const kw = (((($("rlSearch") || {}).value) || "").trim()).toLowerCase();
+    let list = ALL_ORDERS.filter(o => o.unstakeTs > 0 && (sel === "all" || rlUnstakeDateStr(o) === sel));
+    if (kw) list = list.filter(o =>
+        String(o.wallet).toLowerCase().indexOf(kw) >= 0 ||
+        String(o.orderId).indexOf(kw) >= 0 ||
+        String(o.restakeNewOrder || "").indexOf(kw) >= 0);
+    return list.map(o => {
+        const nw = findRestakeNew(o);
+        const profit = redeemProfit(o);
+        return {
+            o: o, nw: nw, date: rlUnstakeDateStr(o), addr: o.wallet,
+            principal: Number(o.amount || 0), profit: profit, total: Number(o.amount || 0) + profit,
+            origId: String(o.orderId), origPeriod: o.periodDays,
+            restakeTime: nw ? redeemShortTime(nw.stakeTs) : (o.hasRestake ? "已复投·未配对" : "—"),
+            unstakeTime: redeemShortTime(o.unstakeTs),
+            unstakeFull: formatTimestamp(o.unstakeTs),
+            upgraded: !!o.upgraded, basis: o.upgradeMatch || "",
+            upgradable: o.periodDays === 15,
+            maturityTime: o.expiryTime || formatTimestamp(maturityOf(o)),
+            late: rlUnstakeDateStr(o) !== redeemDateStr(o)
+        };
+    }).sort((a, b) => b.o.unstakeTs - a.o.unstakeTs);
+}
+function renderRedeemLogTable() {
+    const body = $("rlBody");
+    if (!body) return;
+    initRedeemLogDates();
+    const rows = buildRedeemLogRows();
+    const sumP = rows.reduce((s, r) => s + r.principal, 0);
+    const sumR = rows.reduce((s, r) => s + r.profit, 0);
+    const reAmt = rows.filter(r => r.o.hasRestake).reduce((s, r) => s + r.principal, 0);
+    const wdAmt = rows.filter(r => !r.o.hasRestake).reduce((s, r) => s + r.principal, 0);
+    const upRows = rows.filter(r => r.upgraded);
+    const lateRows = rows.filter(r => r.late);
+    const settled = reAmt + wdAmt;
+    const reRate = settled > 0 ? reAmt / settled * 100 : 0;
+    const sel = (($("rlDate") || {}).value) || "all";
+    const scope = sel === "all" ? "全部赎回日期" : sel;
+    if ($("rlSub")) $("rlSub").innerHTML = scope + " · " + rows.length + " 单 · 本金 " + fmt(sumP, 2) +
+        " UUSD · 其中逾期赎回 " + lateRows.length + " 单";
+    const kpis = [
+        { v: fmt(rows.length) + " 单", l: "📋 当天赎回订单数（" + scope + "）", c: "#4a90e2", cls: "hl" },
+        { v: fmt(sumP, 2), l: "💵 赎回本金 (UUSD)", c: "#4a90e2" },
+        { v: fmt(sumR, 2), l: "💰 收益合计 · 本息 " + fmt(sumP + sumR, 2), c: "#ff6b6b" },
+        { v: fmt(reAmt, 2), l: "🔁 已复投本金 · " + rows.filter(r => r.o.hasRestake).length + " 单", c: "#ba68c8" },
+        { v: fmt(wdAmt, 2), l: "📤 仅解押未复投本金 · " + rows.filter(r => !r.o.hasRestake).length + " 单", c: "#ff6b6b" },
+        { v: reRate.toFixed(2) + "%", l: "🔁 复投率 = 当日已复投 ÷ 当日已赎回", c: "#ffb84d", cls: "hl" },
+        { v: fmt(lateRows.length) + " 单", l: "⏰ 逾期赎回（到期日≠赎回日）· " + fmt(lateRows.reduce((s, r) => s + r.principal, 0), 2) + " UUSD", c: "#fbbf24" },
+        { v: fmt(upRows.length) + " 单", l: "⬆ 升级订单数（15天 → 30天）", c: "#51cf66" }
+    ];
+    if ($("rlKpis")) $("rlKpis").innerHTML = kpis.map(k =>
+        '<div class="stat-card ' + (k.cls || "") + '"><div class="stat-value" style="color:' + k.c + '">' + k.v +
+        '</div><div class="stat-label">' + k.l + "</div></div>").join("");
+    if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="12" class="rd-empty">该日期没有赎回订单</td></tr>';
+    } else {
+        body.innerHTML = rows.map((r, i) => {
+            const isUp = !!r.upgraded, isRe = !!r.o.hasRestake;
+            const reTxt = isRe ? "已复投" : "未复投";
+            const reKind = isRe ? "yes" : "no";
+            const newDays = r.nw ? (r.nw.periodDays + "天") : "—";
+            const stateCls = isUp ? "rd-s-up" : (isRe ? "rd-s-re" : "rd-s-wd");
+            const up = !r.upgradable ? '<span class="muted" title="原单本身为30天，不适用升级判定">—</span>'
+                : (r.upgraded ? '<span title="' + esc(r.basis) + '">' + redeemPill("yes", "✅ 是") + "</span>"
+                    : redeemPill("no", "否"));
+            const lateTag = r.late ? ' <span class="rd-pill rd-pend" title="到期日 ' + esc(r.maturityTime) + '，实际赎回 ' + esc(r.unstakeFull) + '">逾期</span>' : "";
+            return '<tr class="' + stateCls + '">' +
+                '<td data-label="#">' + (i + 1) + "</td>" +
+                '<td class="addr addr-link" data-label="地址" data-addr="' + esc(r.addr) + '" title="点击查看完整地址与钱包详情" onclick="openWalletModal(this.dataset.addr)">' + esc(shortAddr(r.addr)) + "</td>" +
+                '<td class="amt" data-label="本金">' + fmt(r.principal, 2) + "</td>" +
+                '<td class="profit" data-label="收益">' + fmt(r.profit, 2) + "</td>" +
+                '<td class="sum" data-label="合计">' + fmt(r.total, 2) + "</td>" +
+                '<td data-label="是否复投">' + redeemPill(reKind, reTxt) + "</td>" +
+                '<td data-label="复投订单天数">' + newDays + "</td>" +
+                '<td data-label="原订单ID">#' + esc(r.origId) + "</td>" +
+                '<td data-label="原订单周期">' + redeemPill(r.origPeriod === 15 ? "p15" : "p30", r.origPeriod + "天") + "</td>" +
+                '<td data-label="到期时间">' + esc(r.maturityTime) + "</td>" +
+                '<td data-label="赎回时间">' + esc(r.unstakeFull || r.unstakeTime) + lateTag + "</td>" +
+                '<td data-label="是否升级">' + up + "</td></tr>";
+        }).join("");
+    }
+}
+function exportRedeemLog() {
+    const rows = buildRedeemLogRows();
+    const head = ["#", "赎回日", "地址", "本金UUSD", "收益UUSD", "合计UUSD", "是否复投",
+        "复投新单周期", "原订单ID", "原订单周期", "到期时间", "赎回时间", "是否逾期", "是否升级", "升级判定依据", "新订单ID"];
+    const data = [head].concat(rows.map((r, i) => [i + 1, r.date, r.addr,
+        r.principal.toFixed(2), r.profit.toFixed(2), r.total.toFixed(2),
+        r.o.hasRestake ? "已复投" : "未复投",
+        r.nw ? r.nw.periodDays + "天" : "—",
+        r.origId, r.origPeriod + "天", r.maturityTime, r.unstakeFull || r.unstakeTime,
+        r.late ? "逾期" : "按时",
+        r.upgradable ? (r.upgraded ? "是" : "否") : "不适用(原单30天)",
+        r.basis, r.nw ? String(r.nw.orderId) : ""]));
+    downloadCSV("ANG赎回记录_" + ((($("rlDate") || {}).value) || "全部") + "_" + formatDate(new Date()) + ".csv", data);
+}
 function openWalletModal(addr) {
     const box = $("walletModal"), body = $("walletModalBody");
     if (!box || !body) return;
@@ -6665,7 +6812,7 @@ function renderAll(rebuild) {
     }
     renderRisk(); renderStats(); renderCheck(); renderCharts(); renderForecast(); renderForecastDaily(); renderMain(); renderLpFuse(); renderHomeKpis(); renderWhitelistPage(); renderCashflowPage();
     rankPageIdx = 0; orderPageIdx = 0; overduePageIdx = 0;
-    renderRankTable(); renderOrderTable(); renderRedeemTable(); renderReinvestTable(); renderOverdueTable();
+    renderRankTable(); renderOrderTable(); renderRedeemTable(); renderRedeemLogTable(); renderReinvestTable(); renderOverdueTable();
 }
 
 window.addEventListener("resize", function () { Object.keys(CH).forEach(k => { try { CH[k].resize(); } catch (e) {} }); });
@@ -8954,19 +9101,19 @@ function updateTrendChart() {
 
     // 【每日趋势折线/柱子调整】
     trendChart = new Chart(ctx, {
-        type: 'line',    // 【折线版】
-        // 【柱子版】type: 'bar',     // 【柱子版】
+    // 【折线版】    type: 'line',
+        type: 'bar',     // 【柱子版】
         data: {
             labels: dates,
             datasets: [
-                { label: '新增质押', data: dates.map(d => dailyNewMap.get(d) || 0), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', tension: 0.2, fill: true },
-                // 【柱子版】{ label: '新增质押', data: dates.map(d => dailyNewMap.get(d) || 0), backgroundColor: '#3b82f6', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
-                { label: '仍在质押', data: dates.map(d => dailyActiveMap.get(d) || 0), borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', tension: 0.2, fill: true },
-                // 【柱子版】{ label: '仍在质押', data: dates.map(d => dailyActiveMap.get(d) || 0), backgroundColor: '#22c55e', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
-                { label: '复投', data: dates.map(d => dailyReinvestMap.get(d) || 0), borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)', tension: 0.2, fill: true },
-                // 【柱子版】{ label: '复投', data: dates.map(d => dailyReinvestMap.get(d) || 0), backgroundColor: '#8b5cf6', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
-                { label: '赎回本息', data: dates.map(d => dailyRedeemMap.get(d) || 0), borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', tension: 0.2, fill: true }
-                // 【柱子版】{ label: '赎回本息', data: dates.map(d => dailyRedeemMap.get(d) || 0), backgroundColor: '#f59e0b', borderRadius: 3, maxBarThickness: 18 }    // 【柱子版】
+    // 【折线版】            { label: '新增质押', data: dates.map(d => dailyNewMap.get(d) || 0), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', tension: 0.2, fill: true },
+                { label: '新增质押', data: dates.map(d => dailyNewMap.get(d) || 0), backgroundColor: '#3b82f6', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
+    // 【折线版】            { label: '仍在质押', data: dates.map(d => dailyActiveMap.get(d) || 0), borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', tension: 0.2, fill: true },
+                { label: '仍在质押', data: dates.map(d => dailyActiveMap.get(d) || 0), backgroundColor: '#22c55e', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
+     // 【折线版】           { label: '复投', data: dates.map(d => dailyReinvestMap.get(d) || 0), borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)', tension: 0.2, fill: true },
+                { label: '复投', data: dates.map(d => dailyReinvestMap.get(d) || 0), backgroundColor: '#8b5cf6', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
+     // 【折线版】           { label: '赎回本息', data: dates.map(d => dailyRedeemMap.get(d) || 0), borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', tension: 0.2, fill: true }
+                { label: '赎回本息', data: dates.map(d => dailyRedeemMap.get(d) || 0), backgroundColor: '#f59e0b', borderRadius: 3, maxBarThickness: 18 }    // 【柱子版】
             ]
         },
 
@@ -9017,6 +9164,7 @@ function updateUnlockChart() {
 
     queryResults.forEach(r => {
         if(r.unlockTime <= 0) return;
+        if (r.status !== 1) return;   // 只统计仍在质押中的订单：已赎回 / 已复投不纳入到期分布
         const remain = r.unlockTime - now;
         const idx = buckets.findIndex(b => b.test(remain));
         if (idx >= 0) {
