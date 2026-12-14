@@ -1694,8 +1694,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
             <th>到期时间</th><th>赎回时间</th><th>是否升级</th>
         </tr></thead>
         <tbody id="rlBody"></tbody>
-    </table></div>
-    <div class="muted" id="rlTip" style="margin-top:10px;">口径：仅统计已赎回订单（含已复投），默认展示今天赎回的，可按日期切换查看历史；"逾期"指到期日与实际赎回日不同。</div>
+    </table></div>    <div class="muted" id="rlTip" style="margin-top:10px;">口径：仅统计已赎回订单（含已复投），默认展示今天赎回的，可按日期切换查看历史；"逾期"指到期日与实际赎回日不同。</div>
 </div>
 
 <div class="wallet-section" id="reinvestSection" data-page="reinvest">
@@ -6511,13 +6510,23 @@ function renderRedeemTable() {
         }).join("");
     }
 }
-// ============ 赎回记录：按链上实际赎回时间(unstakeTs)统计当天所有赎回订单，含之前到期、今天才赎回的 ============
+// ============ 赎回记录：只统计已赎回订单（含已复投），按链上实际赎回时间(unstakeTs)分组 ============
 function rlUnstakeDateStr(o) { return tsToDateStr(o.unstakeTs); }
+// 已赎回判定：必须依据状态，不能只看 unstakeTs（未赎回订单的 unstakeTs 会被到期时间兜底填充）
+function isRedeemedOrder(o) {
+    if (o.unstaked === true || o.unstaked === 1) return true;
+    if (o.isRedeemed === true) return true;
+    if (o.restaked === true) return true;               // 复投必然先赎回
+    const st = Number(o.statusNum != null ? o.statusNum : o.status);
+    if (st === 2 || st === 3) return true;
+    const txt = String(o.statusText || "");
+    return txt.indexOf("已赎回") >= 0 || txt.indexOf("已复投") >= 0;
+}
 function initRedeemLogDates() {
     const el = $("rlDate");
     if (!el) return;
     const prev = el.value;
-    const set = new Set(ALL_ORDERS.filter(o => o.unstakeTs > 0).map(rlUnstakeDateStr));
+    const set = new Set(ALL_ORDERS.filter(o => isRedeemedOrder(o) && Number(o.unstakeTs) > 0).map(rlUnstakeDateStr));
     const days = Array.from(set).sort().reverse();
     const today = tsToDateStr(Math.floor(Date.now() / 1000));
     let html = '<option value="all">全部日期</option>';
@@ -6532,9 +6541,9 @@ function buildRedeemLogRows() {
     const sel = (($("rlDate") || {}).value) || "all";
     const kw = (((($("rlSearch") || {}).value) || "").trim()).toLowerCase();
     let list = ALL_ORDERS.filter(o => {
-        const ut = Number(o.unstakeTs) || 0;
-        if (!(o.unstaked === true || ut > 0)) return false;   // 只保留已赎回订单（含已复投）
+        if (!isRedeemedOrder(o)) return false;   // 只保留已赎回订单（含已复投）
         if (sel === "all") return true;
+        const ut = Number(o.unstakeTs) || 0;
         return ut > 0 && rlUnstakeDateStr(o) === sel;
     });
     if (kw) list = list.filter(o =>
@@ -6549,12 +6558,12 @@ function buildRedeemLogRows() {
             principal: Number(o.amount || 0), profit: profit, total: Number(o.amount || 0) + profit,
             origId: String(o.orderId), origPeriod: o.periodDays,
             restakeTime: nw ? redeemShortTime(nw.stakeTs) : (o.hasRestake ? "已复投·未配对" : "—"),
-            unstakeTime: redeemShortTime(o.unstakeTs),
-            unstakeFull: formatTimestamp(o.unstakeTs),
+            unstakeTime: Number(o.unstakeTs) > 0 ? redeemShortTime(o.unstakeTs) : "—",
+            unstakeFull: Number(o.unstakeTs) > 0 ? formatTimestamp(o.unstakeTs) : "",
             upgraded: !!o.upgraded, basis: o.upgradeMatch || "",
             upgradable: o.periodDays === 15,
             maturityTime: o.expiryTime || formatTimestamp(maturityOf(o)),
-            late: rlUnstakeDateStr(o) !== redeemDateStr(o)
+            late: Number(o.unstakeTs) > 0 && rlUnstakeDateStr(o) !== redeemDateStr(o)
         };
     }).sort((a, b) => b.o.unstakeTs - a.o.unstakeTs);
 }
@@ -6579,8 +6588,8 @@ function renderRedeemLogTable() {
         { v: fmt(rows.length) + " 单", l: "📋 赎回订单数（" + scope + "）", c: "#4a90e2", cls: "hl" },
         { v: fmt(sumP, 2), l: "💵 赎回本金 (UUSD)", c: "#4a90e2" },
         { v: fmt(sumR, 2), l: "💰 收益合计 · 本息 " + fmt(sumP + sumR, 2), c: "#ff6b6b" },
-        { v: fmt(reAmt, 2), l: "🔁 已复投本金 · " + rows.filter(r => r.o.hasRestake).length + " 单", c: "#ba68c8" },
-        { v: fmt(wdAmt, 2), l: "📤 仅解押未复投本金 · " + rows.filter(r => !r.o.hasRestake).length + " 单", c: "#ff6b6b" },
+        { v: fmt(reAmt, 2), l: "🔁 已赎回·已复投本金 · " + rows.filter(r => r.o.hasRestake).length + " 单", c: "#ba68c8" },
+        { v: fmt(wdAmt, 2), l: "📤 已赎回·未复投本金 · " + rows.filter(r => !r.o.hasRestake).length + " 单", c: "#ff6b6b" },
         { v: reRate.toFixed(2) + "%", l: "🔁 复投率 = 当日已复投 ÷ 当日已赎回", c: "#ffb84d", cls: "hl" },
         { v: fmt(lateRows.length) + " 单", l: "⏰ 逾期赎回（到期日≠赎回日）· " + fmt(lateRows.reduce((s, r) => s + r.principal, 0), 2) + " UUSD", c: "#fbbf24" },
         { v: fmt(upRows.length) + " 单", l: "⬆ 升级订单数（15天 → 30天）", c: "#51cf66" }
@@ -6593,7 +6602,7 @@ function renderRedeemLogTable() {
     } else {
         body.innerHTML = rows.map((r, i) => {
             const isUp = !!r.upgraded, isRe = !!r.o.hasRestake;
-            const reTxt = isRe ? "已复投" : "未复投";
+            const reTxt = isRe ? "已赎回·已复投" : "已赎回·未复投";
             const reKind = isRe ? "yes" : "no";
             const newDays = r.nw ? (r.nw.periodDays + "天") : "—";
             const stateCls = isUp ? "rd-s-up" : (isRe ? "rd-s-re" : "rd-s-wd");
@@ -9106,19 +9115,19 @@ function updateTrendChart() {
 
     // 【每日趋势折线/柱子调整】
     trendChart = new Chart(ctx, {
-    // 【折线版】    type: 'line',
-        type: 'bar',     // 【柱子版】
+        type: 'line', // 【折线版】
+        // 【柱子版】type: 'bar',     // 【柱子版】
         data: {
             labels: dates,
             datasets: [
-    // 【折线版】            { label: '新增质押', data: dates.map(d => dailyNewMap.get(d) || 0), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', tension: 0.2, fill: true },
-                { label: '新增质押', data: dates.map(d => dailyNewMap.get(d) || 0), backgroundColor: '#3b82f6', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
-    // 【折线版】            { label: '仍在质押', data: dates.map(d => dailyActiveMap.get(d) || 0), borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', tension: 0.2, fill: true },
-                { label: '仍在质押', data: dates.map(d => dailyActiveMap.get(d) || 0), backgroundColor: '#22c55e', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
-     // 【折线版】           { label: '复投', data: dates.map(d => dailyReinvestMap.get(d) || 0), borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)', tension: 0.2, fill: true },
-                { label: '复投', data: dates.map(d => dailyReinvestMap.get(d) || 0), backgroundColor: '#8b5cf6', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
-     // 【折线版】           { label: '赎回本息', data: dates.map(d => dailyRedeemMap.get(d) || 0), borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', tension: 0.2, fill: true }
-                { label: '赎回本息', data: dates.map(d => dailyRedeemMap.get(d) || 0), backgroundColor: '#f59e0b', borderRadius: 3, maxBarThickness: 18 }    // 【柱子版】
+                { label: '新增质押', data: dates.map(d => dailyNewMap.get(d) || 0), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', tension: 0.2, fill: true },// 【折线版】
+                // 【柱子版】{ label: '新增质押', data: dates.map(d => dailyNewMap.get(d) || 0), backgroundColor: '#3b82f6', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
+                { label: '仍在质押', data: dates.map(d => dailyActiveMap.get(d) || 0), borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', tension: 0.2, fill: true },// 【折线版】
+                // 【柱子版】{ label: '仍在质押', data: dates.map(d => dailyActiveMap.get(d) || 0), backgroundColor: '#22c55e', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
+                { label: '复投', data: dates.map(d => dailyReinvestMap.get(d) || 0), borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)', tension: 0.2, fill: true },// 【折线版】
+                // 【柱子版】{ label: '复投', data: dates.map(d => dailyReinvestMap.get(d) || 0), backgroundColor: '#8b5cf6', borderRadius: 3, maxBarThickness: 18 },    // 【柱子版】
+                { label: '赎回本息', data: dates.map(d => dailyRedeemMap.get(d) || 0), borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', tension: 0.2, fill: true }// 【折线版】
+                // 【柱子版】{ label: '赎回本息', data: dates.map(d => dailyRedeemMap.get(d) || 0), backgroundColor: '#f59e0b', borderRadius: 3, maxBarThickness: 18 }    
             ]
         },
 
