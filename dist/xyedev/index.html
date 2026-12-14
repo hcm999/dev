@@ -2819,7 +2819,8 @@ function buildWallets() {
             w.active += o.amount; w.profit += o.profitUSDT;
             if (o.periodDays === 15) { w.a15 += o.amount; w.c15++; } else { w.a30 += o.amount; w.c30++; }
             if (o.isExpired) { w.maturedAmt += o.amount; w.maturedCnt++; }
-            else if (!w.nextExpiry || o.maturityTs < w.nextExpiry) { w.nextExpiry = o.maturityTs; w.nextExpiryAmt = o.amount; }
+            // 最近到期包含已逾期：取所有未赎回订单中最早到期日
+            if (!w.nextExpiry || o.maturityTs < w.nextExpiry) { w.nextExpiry = o.maturityTs; w.nextExpiryAmt = o.amount; }
         } else w.unstakedAmt += o.amount;
     });
     WALLETS = Array.from(map.values());
@@ -2953,15 +2954,17 @@ function buildExpiry(days) {
 function bubbleData() {
     const t = calcTotals(), g = GLOBAL || {};
     const pool = g.lpUsdt > 0 ? g.lpUsdt : 0;
-    // 可兑换金额 = 底池 − 持币地址同时全部卖出实得
+    // 可兑付金额 = 底池 − 熔断线 − 持币地址同时全部卖出实得
     const sellOut = (window.WL_DATA && window.WL_DATA.totals && window.WL_DATA.totals.ammOut) || 0;
-    const redeemable = Math.max(0, pool - sellOut);
+    let fuseTrigger = 0;
+    try { const lpf = lpFuseData(); fuseTrigger = lpf && lpf.trigger > 0 ? lpf.trigger : 0; } catch (e) {}
+    const redeemable = Math.max(0, pool - fuseTrigger - sellOut);
     const totalStake = t.total, activeStake = t.active, activePayout = t.activePayout || 0;
     const bTotal = pool > 0 ? totalStake / pool * 100 : 0;
     const bActive = pool > 0 ? activeStake / pool * 100 : 0;
     const bPayout = pool > 0 ? activePayout / pool * 100 : 0;
     const pc = v => isFinite(v) ? v.toFixed(2) + "%" : "∞";
-    return { pool: pool, sellOut: sellOut, redeemable: redeemable, totalStake: totalStake, activeStake: activeStake, activePayout: activePayout,
+    return { pool: pool, sellOut: sellOut, fuseTrigger: fuseTrigger, redeemable: redeemable, totalStake: totalStake, activeStake: activeStake, activePayout: activePayout,
         bTotal: bTotal, bActive: bActive, bPayout: bPayout,
         txtTotal: pc(bTotal), txtActive: pc(bActive), txtPayout: pc(bPayout),
         fused: false };
@@ -3264,8 +3267,9 @@ function renderHomeKpis() {
     let wt = { newCnt: 0, newAmt: 0, leftCnt: 0, leftAmt: 0 };
     try { wt = walletFlow(30).today; } catch (e) {}
 
-    // 三档到期本息（含逾期）相对底池的"吃水线"：决定卡片配色
-    const cover = a => bd.pool > 0 ? a / bd.pool * 100 : 0;
+    // 三档到期本息（含逾期）相对「可兑付金额」的占比：决定卡片配色
+    const cover = a => bd.redeemable > 0 ? a / bd.redeemable * 100 : (a > 0 ? 1000 : 0);
+    const coverTxt = c => c >= 1000 ? "∞" : c.toFixed(0) + "%";
     const c7 = cover(f7.totalWithOverdue), c15 = cover(f15.totalWithOverdue), c30 = cover(f30.totalWithOverdue);
     const dueCls  = c => (c >= 100 ? "danger" : (c >= 60 ? "hl" : ""));
     const dueColor = c => (c >= 100 ? "#ff6b6b" : (c >= 60 ? "#ffb84d" : "#ffd8a8"));
@@ -3275,11 +3279,17 @@ function renderHomeKpis() {
           w: lpf.high > 0 ? bd.pool / lpf.high * 100 : 0,
           l: "💧 LP 底池" + (lpf.high > 0 ? " · 高位 " + (bd.pool / lpf.high * 100).toFixed(0) + "%" : "") },
         { v: fmt(f7.totalWithOverdue), c: dueColor(c7), cls: dueCls(c7), w: c7,
-          l: "📅 7 天内到期本息 · " + f7.cntWithOverdue + " 单 · 底池 " + c7.toFixed(0) + "%" },
+          l: "📅 7 天内到期本息 · " + f7.cntWithOverdue + " 单 · 可兑付 " + coverTxt(c7) },
         { v: fmt(f15.totalWithOverdue), c: dueColor(c15), cls: dueCls(c15), w: c15,
-          l: "📅 15 天内到期本息 · " + f15.cntWithOverdue + " 单 · 底池 " + c15.toFixed(0) + "%" },
+          l: "📅 15 天内到期本息 · " + f15.cntWithOverdue + " 单 · 可兑付 " + coverTxt(c15) },
         { v: fmt(f30.totalWithOverdue), c: dueColor(c30), cls: dueCls(c30), w: c30,
-          l: "📅 30 天内到期本息 · " + f30.cntWithOverdue + " 单 · 底池 " + c30.toFixed(0) + "%" },
+          l: "📅 30 天内到期本息 · " + f30.cntWithOverdue + " 单 · 可兑付 " + coverTxt(c30) },
+        { v: fmt(t.matured), c: "#ff6b6b", cls: "danger",
+          l: "⚠️ 已到期未赎回（" + t.maturedCnt + " 单）" },
+        { v: fmt(t.today), c: "#ff9800",
+          l: "📅 今日到期（" + t.todayCnt + " 单）" },
+        { v: fmt(bd.redeemable), c: "#26c6da",
+          l: "💧 可兑付金额 = 底池 − 熔断线 − 同时全部卖出实得" },
         { v: bd.pool > 0 ? bd.txtActive : "-",
           c: (bd.bActive >= 300 || bd.fused) ? "#ff6b6b" : "#ffb84d",
           cls: (bd.bActive >= 300 || bd.fused) ? "danger" : "hl",
@@ -3402,7 +3412,7 @@ function renderStats() {
         { v: fmt(f15.totalWithOverdue), l: "📅 未来15天内到期本息 · 含逾期（" + f15.cntWithOverdue + " 单）", c: "#ffb84d", cls: "hl" },
         { v: fmt(t.last24), l: "近 24h 新增质押（" + t.last24Cnt + " 单）", c: "#51cf66" },
         { v: g.lpUsdt != null ? fmt(g.lpUsdt) : "-", l: "LP 池 UUSD 储备（底池金额）", c: "#00bcd4" },
-        { v: fmt(bd.redeemable), l: "💧 可兑换金额 = 底池 − 同时全部卖出实得 (UUSD)" + (bd.sellOut > 0 ? " · 卖出实得 " + fmt(bd.sellOut, 2) : ""), c: "#26c6da" },
+        { v: fmt(bd.redeemable), l: "💧 可兑付金额 = 底池 − 熔断线 − 同时全部卖出实得 (UUSD)" + (bd.sellOut > 0 ? " · 卖出实得 " + fmt(bd.sellOut, 2) : ""), c: "#26c6da" },
         { v: bd.txtActive, l: "🫧 本金泡沫率 = 在押本金 " + fmt(bd.activeStake) + " ÷ 底池", c: "#ffb84d", cls: "hl" },
         { v: bd.txtPayout, l: "💥 本息泡沫率 = 活跃质押本息 " + fmt(bd.activePayout) + " ÷ 底池", c: "#ff6b6b", cls: "danger" },
         { v: (day.hasDue ? day.rate.toFixed(2) + "%" : "-") + " / " + (function () { try { return overallRestakeRateActual().rate.toFixed(2) + "%"; } catch (e) { return "-"; } })(), l: "🔁 复投率（当日 / 历史）· 按实际赎回 / 复投日 · " + day.label + " · 当日分母 " + fmt(day.unstakedAmt, 2), c: "#ffb84d", cls: "hl" }
@@ -4024,7 +4034,8 @@ function renderForecastDaily() {
         return '<td class="' + cls + '">' + (v > 0 ? fmt(v, 0) : "—") + (cnt > 0 ? '<span class="cnt">' + cnt + '单</span>' : "") + '</td>';
     };
     let h = '<thead><tr>'
-        + '<th class="col-d0" style="position:sticky;left:0;z-index:3;">到期未赎回本金<span class="wd">D0 · 已逾期未解押</span></th>'
+        + '<th class="col-label" style="position:sticky;left:0;z-index:3;text-align:left;">项目<span class="wd">D1–D30 未来到期</span></th>'
+        + '<th class="col-d0">D0<span class="wd">逾期未赎回</span></th>'
         + rows.map(r => '<th class="' + (r.isWeekend ? "wk" : "") + '">D' + r.i + '<span class="wd">' + r.date.slice(5) + ' 周' + r.wd + '</span></th>').join("")
         + '<th class="col-sum">30天合计<span class="wd">D1–D30</span></th>'
         + '<th class="col-sum">含D0总计<span class="wd">D0–D30</span></th>'
@@ -4040,12 +4051,14 @@ function renderForecastDaily() {
 
     // 行1：到期本金（主行，第一列即"到期未赎回本金"）
     h += '<tr style="background:rgba(255,80,80,.07);"><td class="col-label" style="color:#ff9d9d;">'
-        + '到期未赎回本金<span class="cnt" style="font-size:10px;color:rgba(255,255,255,.45);font-weight:400;">' + D.d0.cnt + '单 / ' + D.d0.walletCnt + '地址 · 最长' + D.d0.maxOverdueDays + '天</span></td>'
+        + '到期本金<span class="cnt" style="font-size:10px;color:rgba(255,255,255,.45);font-weight:400;">D0 最长逾期 ' + D.d0.maxOverdueDays + ' 天</span></td>'
+        + cell(D.d0.principal, D.d0.cnt, true)
         + rows.map(r => cell(r.principal, r.cnt, false)).join("")
         + '<td class="col-sum hi">' + fmt(D.sum.principal, 0) + '<span class="cnt">' + D.sum.cnt + '单</span></td>'
         + '<td class="col-sum hi">' + fmt(D.grandPrincipal, 0) + '<span class="cnt">' + (D.sum.cnt + D.d0.cnt) + '单</span></td></tr>';
     // 行2/3：其中 15天 / 30天
     const subRow = (label, pk, ck, color) => '<tr><td class="col-label" style="color:' + color + ';font-weight:600;">├ ' + label + '</td>'
+        + cell(D.d0[pk], D.d0[ck], true)
         + rows.map(r => cell(r[pk], r[ck], false)).join("")
         + '<td class="col-sum">' + fmt(D.sum[pk], 0) + '<span class="cnt">' + D.sum[ck] + '单</span></td>'
         + '<td class="col-sum">' + fmt(D.d0[pk] + D.sum[pk], 0) + '<span class="cnt">' + (D.d0[ck] + D.sum[ck]) + '单</span></td></tr>';
@@ -4053,27 +4066,33 @@ function renderForecastDaily() {
     h += subRow("30天期本金", "p30", "c30", "#c9a5ff");
     // 行4：当日到期利润
     h += '<tr><td class="col-label" style="color:#ffb84d;">├ 到期利润<span class="cnt" style="font-size:10px;color:rgba(255,255,255,.45);font-weight:400;">15天' + r15 + '% / 30天' + r30 + '%</span></td>'
+        + cell(D.d0.profit, 0, true)
         + rows.map(r => cell(r.profit, 0, false)).join("")
         + '<td class="col-sum hi">' + fmt(D.sum.profit, 0) + '</td>'
         + '<td class="col-sum hi">' + fmt(D.d0.profit + D.sum.profit, 0) + '</td></tr>';
     // 行5：本息合计
     h += '<tr><td class="col-label" style="color:#fff;">└ 本息合计</td>'
+        + cell(D.d0.total, 0, true)
         + rows.map(r => cell(r.total, 0, false)).join("")
         + '<td class="col-sum hi">' + fmt(D.sum.total, 0) + '</td>'
         + '<td class="col-sum hi">' + fmt(D.grandTotal, 0) + '</td></tr>';
     // 行6：按兑付比例需支付（资金缺口视角，最该盯的一行）
     h += '<tr style="background:rgba(255,107,107,.09);"><td class="col-label" style="color:#ff8a8a;">按 ' + ratioPct + '% 兑付需支付'
         + '<span class="cnt" style="font-size:10px;color:rgba(255,255,255,.45);font-weight:400;">含息同比例</span></td>'
+        + '<td class="' + (D.d0.pay > 0 ? "profit " + hmOf(D.d0.pay) : "zero") + '">' + (D.d0.pay > 0 ? fmt(D.d0.pay, 0) : "—") + '</td>'
         + rows.map(r => '<td class="' + (r.pay > 0 ? "profit " + hmOf(r.pay) : "zero") + '">' + (r.pay > 0 ? fmt(r.pay, 0) : "—") + '</td>').join("")
         + '<td class="col-sum hi">' + fmt(D.sum.pay, 0) + '</td>'
         + '<td class="col-sum hi">' + fmt(D.d0.pay + D.sum.pay, 0) + '</td></tr>';
-    // 行7：续投留存（不放出去的资金）
-    h += '<tr><td class="col-label" style="color:#51cf66;">续投留存<span class="cnt" style="font-size:10px;color:rgba(255,255,255,.45);font-weight:400;">1−' + ratioPct + '%</span></td>'
-        + rows.map(r => cell(r.keep, 0, false)).join("")
-        + '<td class="col-sum">' + fmt(D.sum.keep, 0) + '</td>'
-        + '<td class="col-sum">' + fmt(D.d0.keep + D.sum.keep, 0) + '</td></tr>';
+    // 行7：累计本息（含 D0 逾期存量）
+    let cumT = D.d0.total;
+    h += '<tr><td class="col-label" style="color:#ffc266;">累计本息<span class="cnt" style="font-size:10px;color:rgba(255,255,255,.45);font-weight:400;">含D0</span></td>'
+        + cell(D.d0.total, 0, true)
+        + rows.map(r => { cumT += r.total; return cell(cumT, 0, false); }).join("")
+        + '<td class="col-sum">' + fmt(D.grandTotal, 0) + '</td>'
+        + '<td class="col-sum">' + fmt(D.grandTotal, 0) + '</td></tr>';
     // 行8：较前一日净增（现金流陡峭度）
     h += '<tr><td class="col-label" style="color:#9fb0c9;">较前日净增<span class="cnt" style="font-size:10px;color:rgba(255,255,255,.45);font-weight:400;">D1 含D0</span></td>'
+        + '<td class="' + (D.d0.principal > 0 ? "has" : "zero") + '" style="' + (D.d0.principal > 0 ? "color:#ff9d9d;" : "") + '">' + (D.d0.principal > 0 ? fmt(D.d0.principal, 0) : "0") + '</td>'
         + rows.map((r, i) => {
             const d = r.addPrincipal;
             return '<td class="' + (d > 0 ? "has" : "zero") + '" style="' + (d > 0 ? "color:#ffb84d;" : "") + '">' + (d > 0 ? "+" + fmt(d, 0) : "0") + '</td>';
@@ -4082,11 +4101,13 @@ function renderForecastDaily() {
         + '<td class="col-sum">—</td></tr>';
     // 行9：涉及地址数
     h += '<tr><td class="col-label" style="color:#9ecbff;">涉及地址数</td>'
+        + '<td class="' + (D.d0.walletCnt ? "has" : "zero") + '" style="color:#9ecbff;">' + (D.d0.walletCnt || "—") + '</td>'
         + rows.map(r => '<td class="' + (r.walletCnt ? "has" : "zero") + '" style="color:#9ecbff;">' + (r.walletCnt || "—") + '</td>').join("")
         + '<td class="col-sum">' + (function () { const s = {}; D.days.forEach(r => Object.keys(r.wallets).forEach(k => s[k] = 1)); return Object.keys(s).length; })() + '</td>'
         + '<td class="col-sum">' + (function () { const s = {}; D.days.forEach(r => Object.keys(r.wallets).forEach(k => s[k] = 1)); Object.keys(D.d0.wallets).forEach(k => s[k] = 1); return Object.keys(s).length; })() + '</td></tr>';
     h += '</tbody><tfoot><tr>'
         + '<td class="col-label">日均 / 峰值</td>'
+        + '<td style="color:#ff9d9d;">' + fmt(D.d0.principal, 0) + '</td>'
         + rows.map(r => '<td style="color:' + (r.principal >= D.peak * 0.75 ? "#ff8a8a" : "#ffc266") + ';">' + fmt(r.principal / 1, 0) + '</td>').join("")
         + '<td>日均 ' + fmt(D.sum.principal / 30, 0) + '</td>'
         + '<td>日均 ' + fmt(D.grandPrincipal / 31, 0) + '</td></tr></tfoot>';
@@ -4114,7 +4135,7 @@ function renderForecastDaily() {
         + (Math.abs(D.grandPrincipal + D.beyond.principal - (function () { let s = 0; fcPool().forEach(o => s += o.amount); return s; })()) < 1 ? "✓ 分桶无遗漏" : "✗ 有偏差，请核对 maturityTs") + '</span>';
 
     $("fcDailyTip").innerHTML =
-        '<b>读表姿势：</b>第 1 列「到期未赎回本金」是<b style="color:#ff9d9d;">已经该走没走</b>的钱（逾期存量，直接压在今天现金流上）；D1–D30 是<b style="color:#8ff0b0;">还没到但已经锁定</b>的钱。'
+        '<b>读表姿势：</b>D0 列「逾期未赎回」是<b style="color:#ff9d9d;">已经该走没走</b>的钱（逾期存量，直接压在今天现金流上）；D1–D30 是<b style="color:#8ff0b0;">还没到但已经锁定</b>的钱。'
         + '两者相加才是真实敞口 <b>' + fmt(D.grandPrincipal, 0) + '</b> UUSD。'
         + '格子底色越红＝那天越挤，<b>峰值日 + 周末列</b>是兑付最容易翻车的两个点；「按 ' + ratioPct + '% 兑付需支付」一行就是那天要从底池掏出去的 UUSD。'
         + '当前' + (D.incOverdue ? '<b class="check-warn">已计入逾期单</b>' : '<b class="muted">已剔除逾期单</b>（跟随上方「计入已逾期未赎回」开关）')
@@ -4126,17 +4147,21 @@ function exportForecastDaily() {
     const D = DAILY_CACHE;
     const ratioPct = fcRatio() * 100;
     const rows = [["分桶", "日期", "距今(天)", "周几", "是否周末", "到期本金", "其中15天期", "其中30天期", "其中其他期", "到期利润", "本息合计",
-        "需支付(" + ratioPct + "%)", "续投留存", "到期单数", "涉及地址数"]];
-    const push = (tag, r, di) => rows.push([tag, r.date || "D0-逾期存量", di, "周" + (r.wd || "-"), r.isWeekend ? "是" : (r.date ? "否" : "—"),
-        r.principal.toFixed(2), r.p15.toFixed(2), r.p30.toFixed(2), r.pOther.toFixed(2), r.profit.toFixed(2), r.total.toFixed(2),
-        r.pay.toFixed(2), r.keep.toFixed(2), r.cnt, r.walletCnt || 0]);
+        "需支付(" + ratioPct + "%)", "累计本息", "到期单数", "涉及地址数"]];
+    let cumExp = 0;
+    const push = (tag, r, di) => {
+        cumExp += r.total;
+        rows.push([tag, r.date || "D0-逾期存量", di, "周" + (r.wd || "-"), r.isWeekend ? "是" : (r.date ? "否" : "—"),
+            r.principal.toFixed(2), r.p15.toFixed(2), r.p30.toFixed(2), r.pOther.toFixed(2), r.profit.toFixed(2), r.total.toFixed(2),
+            r.pay.toFixed(2), cumExp.toFixed(2), r.cnt, r.walletCnt || 0]);
+    };
     push("D0 到期未赎回", D.d0, 0);
     D.days.forEach(r => push("D" + r.i, r, r.i));
     rows.push(["30天合计", "D1-D30", "1-30", "", "", D.sum.principal.toFixed(2), D.sum.p15.toFixed(2), D.sum.p30.toFixed(2), D.sum.pOther.toFixed(2),
-        D.sum.profit.toFixed(2), D.sum.total.toFixed(2), D.sum.pay.toFixed(2), D.sum.keep.toFixed(2), D.sum.cnt, ""]);
+        D.sum.profit.toFixed(2), D.sum.total.toFixed(2), D.sum.pay.toFixed(2), D.grandTotal.toFixed(2), D.sum.cnt, ""]);
     rows.push(["D0+30天总计", "D0-D30", "0-30", "", "", D.grandPrincipal.toFixed(2), (D.d0.p15 + D.sum.p15).toFixed(2), (D.d0.p30 + D.sum.p30).toFixed(2),
         (D.d0.pOther + D.sum.pOther).toFixed(2), (D.d0.profit + D.sum.profit).toFixed(2), D.grandTotal.toFixed(2),
-        (D.d0.pay + D.sum.pay).toFixed(2), (D.d0.keep + D.sum.keep).toFixed(2), D.sum.cnt + D.d0.cnt, ""]);
+        (D.d0.pay + D.sum.pay).toFixed(2), D.grandTotal.toFixed(2), D.sum.cnt + D.d0.cnt, ""]);
     rows.push([]);
     rows.push(["峰值日", (D.peakRow ? D.peakRow.date : ""), D.peakRow ? D.peakRow.i : "", "周" + (D.peakRow ? D.peakRow.wd : ""), D.peakRow && D.peakRow.isWeekend ? "是" : "否", D.peak.toFixed(2)]);
     rows.push(["有到期天数", D.activeDays + "/30", "最长空档", D.maxGap + "天", "31天后存量", D.beyond.principal.toFixed(2), "单数", D.beyond.cnt]);
@@ -4446,6 +4471,7 @@ function renderKpiCards(st, du, title, isDay, win) {
         { v: fmt(du.wdAmt), l: "📤 " + title + " 仅解押本金 (UUSD) · " + fmt(du.wdCnt) + " 单", c: "#ff6b6b" },
         { v: fmt(du.pendAmt), l: "⏳ " + title + " 到期未处理本金 (UUSD) · " + fmt(du.pendCnt) + " 单（不计入分母）", c: "#aaa" },
         { v: du.unstakedAmt > 0 ? du.restakeRate.toFixed(2) + "%" : "-", l: "🔁 当日复投率 = 当日复投新单本金 ÷ 当日实际赎回本金", c: "#ffb84d", cls: "hl" },
+        { v: fmt(cf.outAmt, 2), l: "📤 " + title + " 实际出金 (UUSD) · 本金+收益", c: "#ff6b6b", cls: "danger" },
         { v: (net >= 0 ? "+" : "") + fmt(net, 2), l: "💵 当日资金净额 = 实际入金 " + fmt(cf.inAmt, 2) + " − 实际出金 " + fmt(cf.outAmt, 2), c: net >= 0 ? "#51cf66" : "#ff6b6b", cls: net >= 0 ? "hl" : "danger" }
     ];
     $("restakeKpis").innerHTML = kpis.map(k =>
@@ -4850,8 +4876,8 @@ function renderMainInner() {
         (desc.length > TABLE_CAP ? '<div class="check-warn" style="margin-bottom:8px;">⚠️ 共 ' + desc.length + ' ' + g.counter + '，表格仅显示最近 ' + TABLE_CAP + ' 个（为保持页面流畅）；完整数据请导出 CSV。</div>' : '') +
         '<div class="table-wrapper" style="max-height:460px;"><table class="grid"><thead><tr>' +
         "<th>日期（" + g.name + "）</th><th>当日新增质押</th><th>15天新增</th><th>30天新增</th>" +
-        "<th>✅ 已赎回本金(分母)</th><th>15天赎回</th><th>赎回单数</th><th>🔁 已复投本金</th><th>复投率</th><th>💵 资金净额</th>" +
-        "<th>📤 仅解押本金</th><th>仅解押单数</th><th>⏳ 到期未处理</th><th>🗓 未来到期本息</th>" +
+        "<th>✅ 已赎回本金(分母)</th><th>15天赎回</th><th>赎回单数</th><th>🔁 已复投本金</th><th>复投率</th><th>💵 实际出金</th><th>💵 资金净额</th>" +
+        "<th>📤 仅解押本金</th><th>仅解押单数</th><th>⏳ 到期未处理</th>" +
         "<th>复投新单30天</th><th>复投新单15天</th>" +
         "</tr></thead><tbody>" + (shown.length ? shown.map(x => {
             const st = x.st, du = x.du;
@@ -4866,12 +4892,12 @@ function renderMainInner() {
                 '<td data-label="赎回单数">' + (du.dueCnt || '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="🔁 已复投本金" style="color:#ba68c8;font-weight:bold;">' + A(du.reAmt) + "</td>" +
                 '<td data-label="复投率" style="color:#ffb84d;font-weight:bold;">' + (du.unstakedAmt > 0 ? du.restakeRate.toFixed(2) + "%" : '<span class="mdash">-</span>') + "</td>" +
+                '<td data-label="💵 实际出金" style="color:#ff6b6b;font-weight:bold;">' + A(du.outAmt) + "</td>" +
                 '<td data-label="💵 资金净额" style="color:' + (net >= 0 ? "#51cf66" : "#ff6b6b") + ';font-weight:bold;">' +
                 (net !== 0 ? (net >= 0 ? "+" : "") + fmt(net) : '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="📤 仅解押本金" style="color:#ff6b6b;">' + A(du.wdAmt) + "</td>" +
                 '<td data-label="仅解押单数">' + (du.wdCnt || '<span class="mdash">-</span>') + "</td>" +
                 '<td data-label="⏳ 到期未处理">' + A(du.pendAmt) + "</td>" +
-                '<td data-label="🗓 未来到期本息" style="color:#8ab4ff;">' + A(du.futureAmt + (du.futureProfit || 0)) + "</td>" +
                 '<td data-label="复投新单30天">' + A(du.new30) + "</td>" +
                 '<td data-label="复投新单15天">' + A(du.new15) + "</td></tr>";
         }).join("") : '<tr><td colspan="16" class="empty-state">该范围内没有数据</td></tr>') +
@@ -4881,10 +4907,10 @@ function renderMainInner() {
         '<td style="color:#9ad;">' + fmt(sD.unstakedAmt) + "</td><td>" + fmt(sD.unstaked15) + "</td><td>" + fmt(sD.dueCnt) + "</td>" +
         '<td style="color:#ba68c8;">' + fmt(sD.reAmt) + "</td>" +
         '<td style="color:#ffb84d;font-weight:bold;">' + sD.restakeRate.toFixed(2) + "%</td>" +
+        '<td style="color:#ff6b6b;">' + fmt(sD.outAmt) + "</td>" +
         '<td style="color:' + (sD.netAmt >= 0 ? "#51cf66" : "#ff6b6b") + ';font-weight:bold;">' +
         (sD.netAmt >= 0 ? "+" : "") + fmt(sD.netAmt) + "</td>" +
         '<td>' + fmt(sD.wdAmt) + "</td><td>" + fmt(sD.wdCnt) + "</td><td>" + fmt(sD.pendAmt) + "</td>" +
-        "<td>" + fmt(sD.futureAmt + (sD.futureProfit || 0)) + "</td>" +
         "<td>" + fmt(sD.new30) + "</td><td>" + fmt(sD.new15) + "</td></tr></tfoot></table></div>";
 }
 
