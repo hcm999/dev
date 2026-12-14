@@ -1695,7 +1695,7 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
         </tr></thead>
         <tbody id="rlBody"></tbody>
     </table></div>
-    <div class="muted" id="rlTip" style="margin-top:10px;">口径：按链上实际赎回时间（unstakeTs）统计当天所有赎回订单，包含之前已到期、今天才赎回的。</div>
+    <div class="muted" id="rlTip" style="margin-top:10px;">口径：仅统计已赎回订单（含已复投），默认展示今天赎回的，可按日期切换查看历史；"逾期"指到期日与实际赎回日不同。</div>
 </div>
 
 <div class="wallet-section" id="reinvestSection" data-page="reinvest">
@@ -6531,7 +6531,12 @@ function initRedeemLogDates() {
 function buildRedeemLogRows() {
     const sel = (($("rlDate") || {}).value) || "all";
     const kw = (((($("rlSearch") || {}).value) || "").trim()).toLowerCase();
-    let list = ALL_ORDERS.filter(o => o.unstakeTs > 0 && (sel === "all" || rlUnstakeDateStr(o) === sel));
+    let list = ALL_ORDERS.filter(o => {
+        const ut = Number(o.unstakeTs) || 0;
+        if (!(o.unstaked === true || ut > 0)) return false;   // 只保留已赎回订单（含已复投）
+        if (sel === "all") return true;
+        return ut > 0 && rlUnstakeDateStr(o) === sel;
+    });
     if (kw) list = list.filter(o =>
         String(o.wallet).toLowerCase().indexOf(kw) >= 0 ||
         String(o.orderId).indexOf(kw) >= 0 ||
@@ -6571,7 +6576,7 @@ function renderRedeemLogTable() {
     if ($("rlSub")) $("rlSub").innerHTML = scope + " · " + rows.length + " 单 · 本金 " + fmt(sumP, 2) +
         " UUSD · 其中逾期赎回 " + lateRows.length + " 单";
     const kpis = [
-        { v: fmt(rows.length) + " 单", l: "📋 当天赎回订单数（" + scope + "）", c: "#4a90e2", cls: "hl" },
+        { v: fmt(rows.length) + " 单", l: "📋 赎回订单数（" + scope + "）", c: "#4a90e2", cls: "hl" },
         { v: fmt(sumP, 2), l: "💵 赎回本金 (UUSD)", c: "#4a90e2" },
         { v: fmt(sumR, 2), l: "💰 收益合计 · 本息 " + fmt(sumP + sumR, 2), c: "#ff6b6b" },
         { v: fmt(reAmt, 2), l: "🔁 已复投本金 · " + rows.filter(r => r.o.hasRestake).length + " 单", c: "#ba68c8" },
