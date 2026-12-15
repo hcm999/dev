@@ -538,6 +538,163 @@ table.grid tfoot tr.sum-row td { background: rgba(0,0,0,0.45); font-weight: bold
     /* 对账区文字收小 */
     .check-panel { font-size:10.5px; line-height:1.55; padding:9px 10px; }
 }
+
+/* ===== 手机端：以下列表统一按"电脑端表格 + 横向滑动"显示，不再堆成卡片 ===== */
+@media (max-width:768px) {
+    [data-page="cashflow"] .table-wrapper,
+    [data-page="rank"] .table-wrapper,
+    [data-page="orders"] .table-wrapper,
+    #redeemSection .table-wrapper,
+    #redeemLogSection .table-wrapper,
+    #reinvestSection .table-wrapper,
+    #overdueSection .table-wrapper,
+    #whitelistSection .table-wrapper {
+        max-height: 70vh !important;
+        overflow: auto !important;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 12px;
+    }
+    [data-page="cashflow"] table.grid,
+    [data-page="rank"] table.grid,
+    [data-page="orders"] table.grid,
+    #redeemSection table.grid,
+    #redeemLogSection table.grid,
+    #reinvestSection table.grid,
+    #overdueSection table.grid,
+    #whitelistSection table.grid {
+        display: table !important;
+        width: max-content !important;
+        min-width: 100% !important;
+        font-size: 11.5px !important;
+        border-collapse: collapse !important;
+    }
+    [data-page="cashflow"] table.grid thead,
+    [data-page="rank"] table.grid thead,
+    [data-page="orders"] table.grid thead,
+    #redeemSection table.grid thead,
+    #redeemLogSection table.grid thead,
+    #reinvestSection table.grid thead,
+    #overdueSection table.grid thead,
+    #whitelistSection table.grid thead { display: table-header-group !important; }
+    [data-page="cashflow"] table.grid thead th,
+    [data-page="rank"] table.grid thead th,
+    [data-page="orders"] table.grid thead th,
+    #redeemSection table.grid thead th,
+    #redeemLogSection table.grid thead th,
+    #reinvestSection table.grid thead th,
+    #overdueSection table.grid thead th,
+    #whitelistSection table.grid thead th {
+        display: table-cell !important;
+        position: sticky; top: 0; z-index: 2;
+        padding: 6px 5px !important;
+        font-size: 10px !important;
+        white-space: nowrap !important;
+        background: #16213e !important;
+        color: #a9b8d4 !important;
+    }
+    [data-page="cashflow"] table.grid tbody,
+    [data-page="rank"] table.grid tbody,
+    [data-page="orders"] table.grid tbody,
+    #redeemSection table.grid tbody,
+    #redeemLogSection table.grid tbody,
+    #reinvestSection table.grid tbody,
+    #overdueSection table.grid tbody,
+    #whitelistSection table.grid tbody { display: table-row-group !important; }
+    [data-page="cashflow"] table.grid tr,
+    [data-page="rank"] table.grid tr,
+    [data-page="orders"] table.grid tr,
+    #redeemSection table.grid tr,
+    #redeemLogSection table.grid tr,
+    #reinvestSection table.grid tr,
+    #overdueSection table.grid tr,
+    #whitelistSection table.grid tr {
+        display: table-row !important;
+        margin: 0 !important; padding: 0 !important;
+        border: none !important; border-radius: 0 !important;
+        box-shadow: none !important; background: transparent !important;
+    }
+    [data-page="cashflow"] table.grid td,
+    [data-page="rank"] table.grid td,
+    [data-page="orders"] table.grid td,
+    #redeemSection table.grid td,
+    #redeemLogSection table.grid td,
+    #reinvestSection table.grid td,
+    #overdueSection table.grid td,
+    #whitelistSection table.grid td {
+        display: table-cell !important;
+        padding: 6px 5px !important;
+        white-space: nowrap !important;
+        justify-content: normal !important;
+        text-align: center !important;
+        border: none !important;
+        border-bottom: 1px solid rgba(255,255,255,.06) !important;
+    }
+    [data-page="cashflow"] table.grid td::before,
+    [data-page="rank"] table.grid td::before,
+    [data-page="orders"] table.grid td::before,
+    #redeemSection table.grid td::before,
+    #redeemLogSection table.grid td::before,
+    #reinvestSection table.grid td::before,
+    #overdueSection table.grid td::before,
+    #whitelistSection table.grid td::before { content: none !important; }
+    [data-page="cashflow"] table.grid tfoot,
+    [data-page="rank"] table.grid tfoot,
+    [data-page="orders"] table.grid tfoot,
+    #redeemSection table.grid tfoot,
+    #redeemLogSection table.grid tfoot,
+    #reinvestSection table.grid tfoot,
+    #overdueSection table.grid tfoot,
+    #whitelistSection table.grid tfoot { display: table-footer-group !important; }
+    [data-page="cashflow"] table.grid tfoot tr,
+    [data-page="rank"] table.grid tfoot tr,
+    [data-page="orders"] table.grid tfoot tr,
+    #redeemSection table.grid tfoot tr,
+    #redeemLogSection table.grid tfoot tr,
+    #reinvestSection table.grid tfoot tr,
+    #overdueSection table.grid tfoot tr,
+    #whitelistSection table.grid tfoot tr { display: table-row !important; }
+    [data-page="cashflow"] table.grid tfoot td,
+    [data-page="rank"] table.grid tfoot td,
+    [data-page="orders"] table.grid tfoot td,
+    #redeemSection table.grid tfoot td,
+    #redeemLogSection table.grid tfoot td,
+    #reinvestSection table.grid tfoot td,
+    #overdueSection table.grid tfoot td,
+    #whitelistSection table.grid tfoot td { display: table-cell !important; width: auto !important; }
+
+    /* 订单 / 逾期 / 赎回：覆盖此前的卡片化、隐藏列与状态底色，恢复正常表格 */
+    #orderBody tr, #overdueBody tr, #redeemBody tr, #rlBody tr,
+    #orderBody tr.rd-s-pend, #orderBody tr.rd-s-wd, #orderBody tr.rd-s-re, #orderBody tr.rd-s-up,
+    #overdueBody tr.rd-s-pend, #overdueBody tr.rd-s-wd, #overdueBody tr.rd-s-re, #overdueBody tr.rd-s-up,
+    #redeemBody tr.rd-s-pend, #redeemBody tr.rd-s-wd, #redeemBody tr.rd-s-re, #redeemBody tr.rd-s-up {
+        display: table-row !important;
+        margin: 0 !important; padding: 0 !important;
+        border: none !important; border-radius: 0 !important;
+        box-shadow: none !important; background: transparent !important;
+    }
+    #orderBody td, #orderBody td[data-label],
+    #overdueBody td, #overdueBody td[data-label],
+    #redeemBody td, #redeemBody td[data-label],
+    #rlBody td, #rlBody td[data-label],
+    #reinvestBody td, #reinvestBody td[data-label],
+    #rankBody td, #rankBody td[data-label],
+    #cfTableBody td, #cfTableBody td[data-label],
+    #wlBody td, #wlBody td[data-label] {
+        display: table-cell !important;
+        padding: 6px 5px !important;
+        white-space: nowrap !important;
+        justify-content: normal !important;
+        text-align: center !important;
+        border: none !important;
+        border-bottom: 1px solid rgba(255,255,255,.06) !important;
+        font-size: 11.5px !important;
+    }
+    #orderBody td::before, #overdueBody td::before, #redeemBody td::before,
+    #rlBody td::before, #reinvestBody td::before, #rankBody td::before,
+    #cfTableBody td::before, #wlBody td::before { content: none !important; }
+    #orderBody, #overdueBody, #redeemBody, #rlBody,
+    #reinvestBody, #rankBody, #cfTableBody, #wlBody { display: table-row-group !important; }
+}
 </style>
 <!--ADM_CSS_START-->
 <style id="adm-style">
@@ -3946,7 +4103,7 @@ function renderWalletFlow() {
     if (!ch) return;
     const m = isM();
     ch.setOption({
-        tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: function (ps) {
+        tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;', trigger: "axis", axisPointer: { type: "shadow" }, formatter: function (ps) {
             const i = ps[0].dataIndex, b = f.buckets[i];
             return "<b>" + b.label + "</b><br/>🆕 新增钱包: <b style='color:#51cf66;'>" + b.newCnt +
                 "</b> 个 · 首押 " + fmt(b.newAmt, 2) + " UUSD<br/>🏃 流失钱包: <b style='color:#ff6b6b;'>" +
@@ -4417,7 +4574,7 @@ function renderCharts() {
     
     const cs = initChart("structChart");
     if (cs) cs.setOption({
-        tooltip: { trigger: "item", formatter: p => p.name + ": " + fmt(p.value, 2) + " UUSD (" + p.percent + "%)" },
+        tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;', trigger: "item", formatter: p => p.name + ": " + fmt(p.value, 2) + " UUSD (" + p.percent + "%)" },
         legend: { bottom: 0, data: ["15 天", "30 天"], textStyle: { color: "#fff", fontSize: m ? 10 : 12 } },
         title: { text: fmt(t.active, 2) + "\nUSDT", left: "center", top: "38%",
             textStyle: { color: "#fff", fontSize: m ? 12 : 15, align: "center" } },
@@ -4447,7 +4604,7 @@ function renderCharts() {
             rSettled.push(Number(r.unstakedAmt.toFixed(2)));
         }
         rc.setOption({
-            tooltip: { trigger: "axis", formatter: function (ps) {
+            tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;', trigger: "axis", formatter: function (ps) {
                 const i = ps[0].dataIndex;
                 return "<b>" + rCats[i] + "</b><br/>复投率: <b style='color:#ffb84d;'>" +
                     (rRate[i] == null ? "当日无赎回" : rRate[i].toFixed(2) + "%") + "</b><br/>已复投: " +
@@ -4484,7 +4641,7 @@ function renderCharts() {
     });
     const c6 = initChart("distChart");
     if (c6) c6.setOption({
-        tooltip: { trigger: "item", formatter: p => p.name + ": " + fmt(p.value) + " UUSD<br/>地址数: " + (p.data.count || 0) + "（占比 " + p.percent + "%）" },
+        tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;', trigger: "item", formatter: p => p.name + ": " + fmt(p.value) + " UUSD<br/>地址数: " + (p.data.count || 0) + "（占比 " + p.percent + "%）" },
         legend: { bottom: 0, textStyle: { color: "#fff", fontSize: m ? 9 : 11 } },
         series: [{ type: "pie", radius: m ? ["30%", "52%"] : ["35%", "58%"], center: ["50%", "46%"],
             label: { color: "#fff", fontSize: m ? 9 : 11, formatter: "{b}\n{d}%" },
@@ -4502,7 +4659,7 @@ function renderExpiryChart(data) {
     $("expirySub").innerHTML = "合计 " + fmt(totalAmt) + " UUSD / " + totalCnt + " 笔 · 其中未来 " + days + " 天到期 " + fmt(futureAmt) +
         " UUSD / " + futureCnt + " 笔" + (beyondAmt > 0 ? " · " + days + " 天后另有 " + fmt(beyondAmt) + " UUSD / " + beyondCnt + " 笔" : "");
     c.setOption({
-        tooltip: {
+        tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;',
             trigger: "axis", axisPointer: { type: "shadow" },
             formatter: function (params) {
                 const k = params[0].name, info = buckets[k];
@@ -4853,7 +5010,7 @@ function renderForecastDaily() {
         }
         c.setOption({
             backgroundColor: "transparent",
-            tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, backgroundColor: "rgba(10,16,30,.94)",
+            tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;', trigger: "axis", axisPointer: { type: "shadow" }, backgroundColor: "rgba(10,16,30,.94)",
                 borderColor: "rgba(255,255,255,.2)", textStyle: { color: "#fff" }, formatter: tipFmt },
             legend: { top: 0, textStyle: { color: "rgba(255,255,255,.7)", fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
             grid: { left: 8, right: showCum ? 8 : 14, bottom: m ? 26 : 40, top: m ? 46 : 34, containLabel: true },
@@ -5048,7 +5205,7 @@ function renderForecast() {
     if (c) {
         const labels = rows.map(r => "未来" + r.n + "天");
         c.setOption({
-            tooltip: {
+            tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;',
                 trigger: "axis", axisPointer: { type: "shadow" },
                 formatter: function (ps) {
                     const i = ps[0].dataIndex, r = rows[i];
@@ -5456,7 +5613,7 @@ function renderCashflowPage() {
     const ch = initChart("cfChart");
     if (ch) {
         ch.setOption({
-            tooltip: { trigger: "axis", formatter: function (ps) {
+            tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;', trigger: "axis", formatter: function (ps) {
                 const i = ps[0].dataIndex, d = r.rows[i].d, n = d.in - d.out;
                 return "<b>" + bucketLabel(r.rows[i].ts, "day", true) + "</b><br/>实际入金: <b style='color:#51cf66;'>" + fmt(d.in, 2) +
                     "</b> UUSD（" + d.inCnt + " 笔）<br/>实际出金: <b style='color:#ff6b6b;'>" + fmt(d.out, 2) +
@@ -5670,10 +5827,10 @@ function renderMainInner() {
     const cm = initChart("dailyMixChart");
     if (cm) {
         cm.setOption({
-            tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: mainTip,
+            tooltip: { confine: true, extraCssText: 'max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;font-size:12px;', trigger: "axis", axisPointer: { type: "shadow" }, formatter: mainTip,
                 backgroundColor: "rgba(15,22,38,.96)", borderColor: "rgba(255,255,255,.28)", borderWidth: 1,
                 textStyle: { color: "#fff", fontSize: 12 },
-                extraCssText: "box-shadow:0 8px 28px rgba(0,0,0,.5);border-radius:8px;" },
+                extraCssText: "max-width:300px;white-space:normal;word-break:break-word;line-height:1.5;box-shadow:0 8px 28px rgba(0,0,0,.5);border-radius:8px;" },
             legend: { type: "scroll", top: 0, itemWidth: m ? 11 : 16, itemGap: m ? 8 : 16,
                 data: ["15天新增质押", "30天新增质押", "未来到期15天", "未来到期30天", "未来到期利润", "实际赎回本金", "赎回利润", "资金净额", "复投率(÷实际赎回本金)"],
                 textStyle: { color: "#fff", fontSize: m ? 9 : 11 } },
